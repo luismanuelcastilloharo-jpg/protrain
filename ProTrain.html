@@ -1,0 +1,553 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="ProTrain">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0b1120">
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%232563eb'/%3E%3Ctext x='90' y='112' font-family='-apple-system,sans-serif' font-size='76' font-weight='bold' fill='white' text-anchor='middle'%3EPT%3C/text%3E%3C/svg%3E">
+  <title>ProTrain</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: #0b1120; color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, sans-serif; padding: 16px 16px 95px; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 16px; padding: 18px; max-width: 480px; margin: 0 auto 14px; }
+    .logo { width: 56px; height: 56px; background: #2563eb; border-radius: 14px; display: flex; align-items: center; justify-content: center; margin: 0 auto 12px; font-weight: bold; font-size: 20px; }
+    input, select, textarea { width: 100%; background: #0f172a; border: 1px solid #334155; color: #fff; border-radius: 10px; padding: 11px; margin-bottom: 10px; font-size: 14px; }
+    .btn { width: 100%; border: none; border-radius: 10px; padding: 12px; font-weight: bold; color: #fff; cursor: pointer; background: #2563eb; font-size: 14px; }
+    .btn-green { background: #059669; }
+    .btn-amber { background: #d97706; }
+    .btn-dark { background: #334155; }
+    .hidden { display: none !important; }
+    .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+    .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 10px; }
+    pre { background: #0f172a; padding: 12px; border-radius: 10px; white-space: pre-wrap; margin: 10px 0; font-family: inherit; font-size: 14px; line-height: 1.45; }
+    pre a { color: #60a5fa; text-decoration: none; font-weight: bold; display: inline-block; margin-top: 2px; }
+    nav { position: fixed; bottom: 0; left: 0; right: 0; background: #0f172a; border-top: 1px solid #1e293b; display: flex; justify-content: space-around; padding: 12px 6px calc(12px + env(safe-area-inset-bottom)); z-index: 50; }
+    nav button { background: none; border: none; color: #94a3b8; font-size: 13px; cursor: pointer; font-weight: 500; }
+    .sync-badge { display: inline-block; font-size: 10px; padding: 2px 8px; border-radius: 99px; background: #064e3b; color: #34d399; margin-top: 4px; }
+  </style>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+</head>
+<body>
+  <div id="login-screen" class="card" style="margin-top: 14vh; text-align: center;">
+    <div class="logo">PT</div>
+    <h2 style="margin-bottom: 6px;">ProTrain</h2>
+    <p style="color: #94a3b8; font-size: 13px; margin-bottom: 18px;">Introduce tu PIN de 4 dígitos</p>
+    <input type="password" inputmode="numeric" id="pin-input" maxlength="4" placeholder="••••" style="text-align: center; font-size: 26px; letter-spacing: 10px;">
+    <button onclick="entrar()" class="btn">Entrar</button>
+    <p id="err" class="hidden" style="color: #f87171; font-size: 13px; margin-top: 10px;">PIN incorrecto</p>
+    <div id="cloud-status" style="font-size: 11px; color: #64748b; margin-top: 14px;">Conectando con la nube...</div>
+  </div>
+
+  <div id="app-screen" class="hidden">
+    <div class="card" style="display: flex; justify-content: space-between; align-items: center;">
+      <div>
+        <strong id="saludo">Hola</strong>
+        <div id="subtitulo" style="font-size: 12px; color: #34d399;"></div>
+        <div id="live-indicator" class="sync-badge">● Sincronizado en vivo</div>
+      </div>
+      <div style="display: flex; gap: 6px;">
+        <button id="btn-mi-pin" onclick="cambiarMiPin()" class="btn btn-dark" style="width: auto; padding: 8px 10px; font-size: 12px;">🔑 Mi PIN</button>
+        <button onclick="salir()" class="btn btn-dark" style="width: auto; padding: 8px 12px; font-size: 12px;">Salir</button>
+      </div>
+    </div>
+
+    <div id="v-alumnos" class="hidden">
+      <div style="display: flex; justify-content: space-between; align-items: center; max-width: 480px; margin: 0 auto 12px;">
+        <span style="font-size: 12px; color: #94a3b8; font-weight: bold;">MIS ALUMNOS</span>
+        <button onclick="nuevoAlumno()" class="btn" style="width: auto; padding: 7px 12px; font-size: 12px;">+ Nuevo Alumno</button>
+      </div>
+      <div id="lista-alumnos"></div>
+      <div class="card">
+        <h4 style="margin-bottom: 12px; color: #60a5fa;">Programar Entreno</h4>
+        <select id="sel-plantilla" onchange="cargarPlantilla()"></select>
+        <select id="sel-alumno"></select>
+        <div class="grid-2">
+          <input type="date" id="f-fecha">
+          <input type="text" id="f-titulo" placeholder="Título sesión">
+        </div>
+        <textarea id="f-ejercicios" rows="4" placeholder="Ejercicios, series y enlaces de vídeo..."></textarea>
+        <div class="grid-2" style="margin-bottom:0;">
+          <button onclick="guardarPlantilla()" class="btn btn-dark" style="font-size:13px;">📋 Guardar Plantilla</button>
+          <button onclick="guardarEntreno()" class="btn btn-green" style="font-size:13px;">Guardar en Calendario</button>
+        </div>
+      </div>
+    </div>
+
+    <div id="v-agenda"></div>
+    <div id="v-records" class="hidden"></div>
+    <div id="v-timer" class="hidden card" style="text-align: center;"></div>
+
+    <nav>
+      <button id="b-alumnos" onclick="ver('alumnos')" class="hidden">👥 Alumnos</button>
+      <button id="b-records" onclick="ver('records')">🏆 Récords</button>
+      <button id="b-agenda" onclick="ver('agenda')">📅 Calendario</button>
+      <button id="b-timer" onclick="ver('timer')">⏱️ Cronómetro</button>
+    </nav>
+  </div>
+
+  <script>
+    // --- 1. CONFIGURACIÓN FIREBASE (Proyecto ProTrain) ---
+    const firebaseConfig = {
+      projectId: "protrain-ba65c",
+      appId: "1:474889359850:web:838a3a301881bc52ee6293"
+    };
+    firebase.initializeApp(firebaseConfig);
+    const firestore = firebase.firestore();
+    const docRef = firestore.collection('protrain_app').doc('datos_maestros');
+
+    // --- 2. DATOS BASE Y SINCRONIZACIÓN ---
+    const HOY = new Date().toISOString().slice(0, 10);
+    const BASE = {
+      u: [
+        { id: 1, n: 'Entrenador', r: 'admin', p: '1234', o: 'Administración ProTrain' },
+        { id: 2, n: 'Alumno Calistenia', r: 'user', p: '1111', o: 'Calistenia Focus • Fuerza & Control' },
+        { id: 3, n: 'Alumno Ibiza', r: 'user', p: '2222', o: 'Running & Resistencia Focus' },
+        { id: 4, n: 'Alumna Cadera', r: 'user', p: '3333', o: 'Movilidad, Fuerza & Control Focus' }
+      ],
+      s: [
+        { id: 1, uid: 2, f: HOY, t: 'Calistenia Fuerza', e: '1. Muscle-up 4x5\n2. Front Lever 3x8s', ok: false, rpe: '', dol: '0', com: '' },
+        { id: 2, uid: 3, f: HOY, t: 'Rodaje Ibiza', e: '1. Movilidad 10m\n2. Rodaje 12km suave', ok: false, rpe: '', dol: '0', com: '' },
+        { id: 3, uid: 4, f: HOY, t: 'Fuerza y Cadera', e: '1. Puente glúteo 3x20s\n2. Movilidad sin impacto', ok: false, rpe: '', dol: '0', com: '' }
+      ],
+      prs: [
+        { id: 1, uid: 2, cat: 'Dominadas estrictas', val: '15 reps / +20kg', f: HOY },
+        { id: 2, uid: 2, cat: 'Front Lever Hold', val: '10 seg', f: HOY },
+        { id: 3, uid: 3, cat: 'Rodaje 10K ritmo medio', val: '4:45 min/km', f: HOY },
+        { id: 4, uid: 4, cat: 'Puente glúteo isométrico', val: '45 seg sin fatiga', f: HOY }
+      ],
+      plantillas: [
+        { t: 'Calistenia: Fuerza e Isométricos', e: '1. Muscle-up en barra: 4x5\n2. Front Lever Hold: 3x8s (Descanso 2m)\n3. Fondos en paralelas: 4x8' },
+        { t: 'Media Maratón Ibiza: Rodaje', e: '1. Movilidad articular: 10 min\n2. Rodaje continuo: 12 km ritmo controlado\n3. Core: 3x45s' },
+        { t: 'Cadera: Fuerza y Movilidad', e: '1. Puente glúteo isométrico: 3x20s\n2. Sentadilla parcial controlada: 3x10\n3. Movilidad sin impacto: 10 min' }
+      ]
+    };
+
+    let db = JSON.parse(localStorage.getItem('pt_v3')) || BASE;
+    if (!db.prs) db.prs = BASE.prs;
+    if (!db.plantillas) db.plantillas = BASE.plantillas;
+
+    let yo = null, calFecha = new Date(), calDiaSel = HOY, calModo = 'mes';
+
+    function save() {
+      localStorage.setItem('pt_v3', JSON.stringify(db));
+      const ind = document.getElementById('live-indicator');
+      if (ind) { ind.innerText = '↻ Guardando...'; ind.style.color = '#fbbf24'; }
+      docRef.set(db).then(() => {
+        if (ind) { ind.innerText = '● Sincronizado en vivo'; ind.style.color = '#34d399'; }
+      }).catch(err => {
+        console.error(err);
+        if (ind) { ind.innerText = '⚠ Modo local (sin red)'; ind.style.color = '#f87171'; }
+      });
+    }
+
+    docRef.onSnapshot(snap => {
+      const st = document.getElementById('cloud-status');
+      if (snap.exists) {
+        const nube = snap.data();
+        if (nube && nube.u) {
+          db = nube;
+          if (!db.prs) db.prs = [];
+          if (!db.plantillas) db.plantillas = [];
+          localStorage.setItem('pt_v3', JSON.stringify(db));
+          if (yo) {
+            yo = db.u.find(x => x.id === yo.id) || yo;
+            pintar();
+            if (!document.getElementById('v-records').classList.contains('hidden')) pintarRecords();
+          }
+        }
+        if (st) { st.innerText = '☁️ Conectado en tiempo real'; st.style.color = '#34d399'; }
+      } else {
+        docRef.set(db).then(() => {
+          if (st) { st.innerText = '☁️ Base de datos inicializada'; st.style.color = '#34d399'; }
+        });
+      }
+    }, () => {
+      const st = document.getElementById('cloud-status');
+      if (st) { st.innerText = 'Modo offline (datos locales)'; st.style.color = '#fbbf24'; }
+    });
+
+    // --- 3. ACCESO Y NAVEGACIÓN ---
+    document.getElementById('pin-input').addEventListener('keyup', e => { if (e.key === 'Enter') entrar(); });
+
+    function entrar() {
+      const p = document.getElementById('pin-input').value.trim();
+      yo = db.u.find(x => x.p === p);
+      if (!yo) return document.getElementById('err').classList.remove('hidden');
+      document.getElementById('err').classList.add('hidden');
+      document.getElementById('login-screen').classList.add('hidden');
+      document.getElementById('app-screen').classList.remove('hidden');
+      document.getElementById('saludo').innerText = 'Hola, ' + yo.n;
+      document.getElementById('subtitulo').innerText = yo.o;
+      document.getElementById('f-fecha').value = calDiaSel;
+      document.getElementById('btn-mi-pin').style.display = yo.r === 'admin' ? 'inline-block' : 'none';
+      if (yo.r === 'admin') {
+        document.getElementById('b-alumnos').classList.remove('hidden');
+        ver('alumnos');
+      } else {
+        document.getElementById('b-alumnos').classList.add('hidden');
+        ver('agenda');
+      }
+      pintar();
+    }
+
+    function salir() {
+      yo = null;
+      document.getElementById('pin-input').value = '';
+      document.getElementById('app-screen').classList.add('hidden');
+      document.getElementById('login-screen').classList.remove('hidden');
+    }
+
+    function ver(v) {
+      ['alumnos', 'agenda', 'timer', 'records'].forEach(x => {
+        const el = document.getElementById('v-' + x);
+        if (el) el.classList.add('hidden');
+      });
+      document.getElementById('v-' + v).classList.remove('hidden');
+      if (v === 'records') pintarRecords();
+    }
+
+    function cambiarMiPin() {
+      const n = prompt('Nuevo PIN de 4 dígitos:', yo.p);
+      if (!n || n.trim().length !== 4) return alert('Debe tener 4 dígitos.');
+      yo.p = n.trim();
+      save();
+      alert('PIN cambiado a ' + yo.p);
+    }
+
+    // --- 4. ALUMNOS, PLANTILLAS Y CALENDARIO ---
+    function formatearTexto(txt) {
+      const esc = (txt || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+      return esc.replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank" rel="noopener">▶ Ver Vídeo Técnico</a>');
+    }
+
+    function pintar() {
+      const cl = db.u.filter(x => x.r === 'user');
+      document.getElementById('lista-alumnos').innerHTML = cl.map(c => `
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:start;">
+            <div>
+              <strong>${c.n}</strong> <span style="font-size:11px;color:#94a3b8;">(PIN: ${c.p})</span>
+              <div style="font-size:12px;color:#60a5fa;margin-top:4px;">${c.o}</div>
+            </div>
+            <button onclick="editarAlumno(${c.id})" class="btn btn-dark" style="width:auto;padding:6px 10px;font-size:11px;">✏️ Editar</button>
+          </div>
+        </div>`).join('');
+
+      document.getElementById('sel-alumno').innerHTML = cl.map(c => `<option value="${c.id}">${c.n}</option>`).join('');
+      document.getElementById('sel-plantilla').innerHTML = '<option value="">-- Cargar rutina guardada --</option>' +
+        (db.plantillas || []).map((p, i) => `<option value="${i}">${p.t}</option>`).join('');
+
+      const sesVis = yo.r === 'admin' ? db.s : db.s.filter(x => x.uid === yo.id);
+      const meses = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
+      const y = calFecha.getFullYear(), m = calFecha.getMonth();
+      let dias = [];
+      if (calModo === 'mes') {
+        const off = (new Date(y, m, 1).getDay() + 6) % 7;
+        for (let i = 0; i < off; i++) dias.push(null);
+        for (let d = 1; d <= new Date(y, m + 1, 0).getDate(); d++) dias.push(new Date(y, m, d));
+      } else {
+        const ref = new Date(calDiaSel + 'T12:00:00'), lun = new Date(ref);
+        lun.setDate(ref.getDate() - ((ref.getDay() + 6) % 7));
+        for (let i = 0; i < 7; i++) { const d = new Date(lun); d.setDate(lun.getDate() + i); dias.push(d); }
+      }
+
+      const celdas = dias.map(d => {
+        if (!d) return '<div></div>';
+        const iso = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
+        const delDia = sesVis.filter(s => s.f === iso);
+        const sel = iso === calDiaSel;
+        const pto = delDia.length ? `<div style="width:6px;height:6px;border-radius:50%;margin:3px auto 0;background:${delDia.every(x=>x.ok)?'#34d399':'#60a5fa'};"></div>` : '<div style="height:9px;"></div>';
+        return `<div onclick="selDia('${iso}')" style="text-align:center;padding:8px 2px;border-radius:10px;cursor:pointer;background:${sel?'#2563eb':'#0f172a'};border:1px solid ${sel?'#60a5fa':'#1e293b'};font-size:13px;">${d.getDate()}${pto}</div>`;
+      }).join('');
+
+      const sesDia = sesVis.filter(s => s.f === calDiaSel);
+      document.getElementById('v-agenda').innerHTML = `
+        <div class="card">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+            <button onclick="moverCal(-1)" class="btn btn-dark" style="width:auto;padding:6px 12px;">◀</button>
+            <strong>${meses[m]} ${y}</strong>
+            <button onclick="moverCal(1)" class="btn btn-dark" style="width:auto;padding:6px 12px;">▶</button>
+          </div>
+          <div class="grid-2" style="margin-bottom:10px;">
+            <button onclick="calModo='mes';pintar()" class="btn ${calModo==='mes'?'':'btn-dark'}" style="padding:7px;font-size:12px;">Mes</button>
+            <button onclick="calModo='semana';pintar()" class="btn ${calModo==='semana'?'':'btn-dark'}" style="padding:7px;font-size:12px;">Semana</button>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:11px;color:#94a3b8;margin-bottom:6px;">
+            <div>L</div><div>M</div><div>X</div><div>J</div><div>V</div><div>S</div><div>D</div>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;">${celdas}</div>
+        </div>
+        <div style="max-width:480px;margin:0 auto 10px;font-size:12px;color:#94a3b8;font-weight:bold;">ENTRENOS DEL ${calDiaSel}</div>
+        ${sesDia.map(s => {
+          const al = db.u.find(u => u.id === s.uid);
+          return `
+            <div class="card">
+              <div style="display:flex;justify-content:space-between;">
+                <div>
+                  <div style="font-size:12px;color:#60a5fa;font-weight:bold;">${yo.r==='admin'&&al?al.n:s.f}</div>
+                  <h4>${s.t}</h4>
+                </div>
+                ${yo.r==='admin'?`<button onclick="borrarEntreno(${s.id})" style="background:none;border:none;color:#f87171;cursor:pointer;font-size:16px;">🗑️</button>`:''}
+              </div>
+              <pre>${formatearTexto(s.e)}</pre>
+              ${!s.ok ? `
+                <div class="grid-2">
+                  <input id="r-${s.id}" type="number" min="1" max="10" placeholder="Esfuerzo 1-10">
+                  <input id="d-${s.id}" type="number" min="0" max="10" placeholder="Dolor 0-10">
+                </div>
+                <input id="c-${s.id}" placeholder="Notas y sensaciones...">
+                <button onclick="fin(${s.id})" class="btn btn-green" style="padding:10px;">Completar Entreno</button>
+              ` : `
+                <div style="font-size:12px;color:#34d399;">✓ Hecho | Esfuerzo: ${s.rpe||'-'}/10 | Dolor: ${s.dol||'0'}/10 ${s.com?'('+s.com+')':''}</div>
+              `}
+            </div>`;
+        }).join('') || '<div class="card" style="text-align:center;color:#94a3b8;font-size:13px;">Sin entrenos este día.</div>'}`;
+    }
+
+    function selDia(iso) { calDiaSel = iso; document.getElementById('f-fecha').value = iso; pintar(); }
+    function moverCal(dir) {
+      if (calModo==='mes') calFecha.setMonth(calFecha.getMonth()+dir);
+      else { const d = new Date(calDiaSel+'T12:00:00'); d.setDate(d.getDate()+dir*7); calDiaSel = d.toISOString().slice(0,10); calFecha = d; }
+      pintar();
+    }
+    function editarAlumno(id) {
+      const c = db.u.find(x => x.id === id);
+      const n = prompt('Nombre:', c.n); if (!n) return;
+      const p = prompt('PIN 4 dígitos:', c.p); if (!p) return;
+      const o = prompt('Objetivo y notas privadas:', c.o);
+      c.n = n; c.p = p; c.o = o || c.o;
+      save(); pintar();
+    }
+    function nuevoAlumno() {
+      const n = prompt('Nombre:'); if (!n) return;
+      const p = prompt('PIN 4 dígitos:'); if (!p) return;
+      const o = prompt('Objetivo:');
+      db.u.push({ id: Date.now(), n, r: 'user', p, o: o || '' });
+      save(); pintar();
+    }
+    function cargarPlantilla() {
+      const v = document.getElementById('sel-plantilla').value;
+      if (v === '') return;
+      const p = db.plantillas[v];
+      document.getElementById('f-titulo').value = p.t;
+      document.getElementById('f-ejercicios').value = p.e;
+    }
+    function guardarPlantilla() {
+      const t = document.getElementById('f-titulo').value.trim();
+      const e = document.getElementById('f-ejercicios').value.trim();
+      if (!t || !e) return alert('Escribe primero el título y los ejercicios.');
+      db.plantillas.push({ t, e });
+      save(); pintar();
+      alert('Plantilla guardada en la nube.');
+    }
+    function guardarEntreno() {
+      const uid = Number(document.getElementById('sel-alumno').value);
+      const f = document.getElementById('f-fecha').value;
+      const t = document.getElementById('f-titulo').value;
+      const e = document.getElementById('f-ejercicios').value;
+      if (!t || !e) return alert('Rellena título y ejercicios');
+      db.s.unshift({ id: Date.now(), uid, f, t, e, ok: false, rpe: '', dol: '0', com: '' });
+      save();
+      document.getElementById('f-titulo').value = '';
+      document.getElementById('f-ejercicios').value = '';
+      calDiaSel = f;
+      pintar();
+    }
+    function fin(id) {
+      const s = db.s.find(x => x.id === id);
+      s.ok = true;
+      s.rpe = document.getElementById('r-'+id).value;
+      s.dol = document.getElementById('d-'+id).value;
+      s.com = document.getElementById('c-'+id).value;
+      save(); pintar();
+    }
+    function borrarEntreno(id) {
+      if (confirm('¿Borrar entreno?')) { db.s = db.s.filter(x => x.id !== id); save(); pintar(); }
+    }
+
+    // --- 5. TABLÓN DE RÉCORDS ---
+    function pintarRecords() {
+      const cl = db.u.filter(x => x.r === 'user');
+      const selHtml = yo.r === 'admin'
+        ? `<select id="pr-uid" onchange="pintarRecords()">${cl.map(c => `<option value="${c.id}" ${window._prSel==c.id?'selected':''}>${c.n}</option>`).join('')}</select>`
+        : '';
+      const targetUid = yo.r === 'admin' ? Number(document.getElementById('pr-uid')?.value || window._prSel || cl[0]?.id) : yo.id;
+      window._prSel = targetUid;
+      const lista = (db.prs || []).filter(p => p.uid === targetUid);
+
+      document.getElementById('v-records').innerHTML = `
+        <div class="card">
+          <div style="font-size:12px;color:#fbbf24;font-weight:bold;margin-bottom:10px;">🏆 TABLÓN DE RÉCORDS & MARCAS FOCUS</div>
+          ${selHtml}
+          <div class="grid-2">
+            <input type="text" id="pr-cat" placeholder="Ejercicio (ej. Dominadas / 5K)">
+            <input type="text" id="pr-val" placeholder="Marca (ej. 18 reps / 22:30)">
+          </div>
+          <button onclick="addRecord(${targetUid})" class="btn btn-green" style="padding:10px;font-size:13px;">+ Registrar Nuevo Récord</button>
+        </div>
+        ${lista.map(p => `
+          <div class="card" style="display:flex;justify-content:space-between;align-items:center;border-left:4px solid #fbbf24;">
+            <div>
+              <div style="font-size:12px;color:#94a3b8;">${p.cat} • <span style="font-size:11px;">${p.f}</span></div>
+              <div style="font-size:18px;font-weight:bold;color:#fff;margin-top:2px;">${p.val}</div>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button onclick="editRecord(${p.id})" class="btn btn-dark" style="width:auto;padding:6px 10px;font-size:11px;">✏️</button>
+              <button onclick="delRecord(${p.id})" style="background:none;border:none;color:#f87171;cursor:pointer;font-size:16px;">🗑️</button>
+            </div>
+          </div>
+        `).join('') || '<div class="card" style="text-align:center;color:#94a3b8;font-size:13px;">Aún no hay récords registrados. ¡A por el primero!</div>'}
+      `;
+    }
+
+    function addRecord(uid) {
+      const cat = document.getElementById('pr-cat').value.trim();
+      const val = document.getElementById('pr-val').value.trim();
+      if (!cat || !val) return alert('Escribe el ejercicio y la marca.');
+      db.prs.unshift({ id: Date.now(), uid, cat, val, f: new Date().toISOString().slice(0,10) });
+      save(); pintarRecords();
+    }
+    function editRecord(id) {
+      const p = db.prs.find(x => x.id === id);
+      const val = prompt('Nueva marca para ' + p.cat + ':', p.val);
+      if (!val) return;
+      p.val = val.trim(); p.f = new Date().toISOString().slice(0,10);
+      save(); pintarRecords();
+    }
+    function delRecord(id) {
+      if (confirm('¿Borrar esta marca?')) { db.prs = db.prs.filter(x => x.id !== id); save(); pintarRecords(); }
+    }
+
+    // --- 6. CRONÓMETRO FOCUS + PANTALLA ACTIVA ---
+    let wakeLock = null;
+    async function activarPantalla() {
+      try { if ('wakeLock' in navigator && !wakeLock) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
+    }
+    function liberarPantalla() {
+      try { if (wakeLock) { wakeLock.release(); wakeLock = null; } } catch (e) {}
+    }
+
+    let presets = JSON.parse(localStorage.getItem('pt_presets')) || [
+      { nombre: 'Calistenia Iso (5s prep / 12s ej / 120s desc / 60s enf)', prep: 5, ej: 12, de: 120, en: 60 },
+      { nombre: 'HIIT / Running (10s prep / 40s ej / 20s desc / 180s enf)', prep: 10, ej: 40, de: 20, en: 180 },
+      { nombre: 'Cadera Controlado (5s prep / 30s ej / 45s desc / 120s enf)', prep: 5, ej: 30, de: 45, en: 120 }
+    ];
+
+    document.getElementById('v-timer').innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+        <span style="font-size:12px;color:#94a3b8;font-weight:bold;">TEMPORIZADOR FOCUS</span>
+        <button onclick="guardarPreset()" class="btn btn-dark" style="width:auto;padding:5px 10px;font-size:11px;">💾 Guardar Preset</button>
+      </div>
+      <select id="sel-preset" onchange="cargarPreset()" style="margin-bottom:12px;font-size:13px;"></select>
+      <div id="t-fase" style="font-size:14px;color:#60a5fa;font-weight:bold;margin-bottom:4px;">LISTO</div>
+      <div id="t-disp" style="font-size:52px;font-family:monospace;font-weight:bold;background:#0f172a;padding:15px;border-radius:14px;margin-bottom:14px;border:1px solid #334155;">00:00</div>
+      <div class="grid-2" style="text-align:left;font-size:11px;color:#94a3b8;margin-bottom:8px;">
+        <div>⏳ Prepárate (seg)<input type="number" id="cfg-prep" value="5" style="margin-top:4px;text-align:center;"></div>
+        <div>🔥 Ejercicio (seg)<input type="number" id="cfg-ej" value="40" style="margin-top:4px;text-align:center;"></div>
+        <div>😮‍💨 Descanso (seg)<input type="number" id="cfg-de" value="20" style="margin-top:4px;text-align:center;"></div>
+        <div>🧊 Enfriam. (seg)<input type="number" id="cfg-en" value="60" style="margin-top:4px;text-align:center;"></div>
+        <div style="grid-column:span 2;">🔁 Rondas / Series (Ej + Desc)<input type="number" id="cfg-rondas" value="4" min="1" style="margin-top:4px;text-align:center;"></div>
+      </div>
+      <div class="grid-3" style="margin-bottom:10px;">
+        <button onclick="lanzarConPrep('🔥 EJERCICIO','cfg-ej','#34d399')" class="btn btn-dark" style="padding:10px;font-size:12px;">Prep + Ejerc.</button>
+        <button onclick="lanzarFase('😮‍💨 DESCANSO','cfg-de','#fbbf24')" class="btn btn-dark" style="padding:10px;font-size:12px;">Solo Desc.</button>
+        <button onclick="lanzarFase('🧊 ENFRIAMIENTO','cfg-en','#60a5fa')" class="btn btn-dark" style="padding:10px;font-size:12px;">Solo Enfr.</button>
+      </div>
+      <button onclick="iniciarCircuito()" class="btn" style="margin-bottom:10px;">▶ Circuito Completo</button>
+      <div class="grid-2" style="margin-bottom:0;">
+        <button onclick="pausarReanudar()" id="btn-pausa" class="btn btn-amber" style="padding:11px;">Pausar</button>
+        <button onclick="resetCircuito()" class="btn btn-dark" style="padding:11px;">Reset</button>
+      </div>`;
+
+    function pintarPresets() {
+      document.getElementById('sel-preset').innerHTML = '<option value="">-- Elegir preset o editar abajo --</option>' +
+        presets.map((p, i) => `<option value="${i}">${p.nombre}</option>`).join('');
+    }
+    pintarPresets();
+
+    function cargarPreset() {
+      const idx = document.getElementById('sel-preset').value;
+      if (idx==='') return;
+      const p = presets[idx];
+      document.getElementById('cfg-prep').value=p.prep;
+      document.getElementById('cfg-ej').value=p.ej;
+      document.getElementById('cfg-de').value=p.de;
+      document.getElementById('cfg-en').value=p.en;
+    }
+
+    function guardarPreset() {
+      const nombre = prompt('Nombre del preset:');
+      if (!nombre) return;
+      presets.push({ nombre, prep: Number(document.getElementById('cfg-prep').value)||0, ej: Number(document.getElementById('cfg-ej').value)||0, de: Number(document.getElementById('cfg-de').value)||0, en: Number(document.getElementById('cfg-en').value)||0 });
+      localStorage.setItem('pt_presets', JSON.stringify(presets));
+      pintarPresets();
+    }
+
+    let ti = null, sl = 0, cola = [], fase = null, pausado = false;
+    function timbre(f=880, v=1) {
+      if (navigator.vibrate) navigator.vibrate(v > 1 ? [120, 80, 120] : 120);
+      for(let i=0;i<v;i++) setTimeout(()=>{ try{ const c=new(window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator(); o.type='triangle'; o.frequency.setValueAtTime(f,c.currentTime); o.connect(c.destination); o.start(); o.stop(c.currentTime+0.25); }catch(e){} }, i*300);
+    }
+    function upd() { document.getElementById('t-disp').innerText = String(Math.floor(sl/60)).padStart(2,'0')+':'+String(sl%60).padStart(2,'0'); }
+    function lanzarFase(n, id, col) { const s = Number(document.getElementById(id).value)||0; if(s>0){ cola=[{n,s,col}]; sigFase(); } }
+    function lanzarConPrep(n, id, col) { const p = Number(document.getElementById('cfg-prep').value)||0, s = Number(document.getElementById(id).value)||0; cola=[]; if(p>0) cola.push({n:'⏳ PREPÁRATE...',s:p,col:'#c084fc'}); if(s>0) cola.push({n,s,col}); if(cola.length) sigFase(); }
+
+    function iniciarCircuito() {
+      const p = Number(document.getElementById('cfg-prep').value) || 0;
+      const e = Number(document.getElementById('cfg-ej').value) || 0;
+      const d = Number(document.getElementById('cfg-de').value) || 0;
+      const en = Number(document.getElementById('cfg-en').value) || 0;
+      const r = Math.max(1, Number(document.getElementById('cfg-rondas').value) || 1);
+      cola = [];
+      if (p > 0) cola.push({ n: '⏳ PREPÁRATE...', s: p, col: '#c084fc' });
+      for (let i = 1; i <= r; i++) {
+        if (e > 0) cola.push({ n: `🔥 EJERCICIO (Ronda ${i}/${r})`, s: e, col: '#34d399' });
+        if (d > 0 && i < r) cola.push({ n: `😮‍💨 DESCANSO (Ronda ${i}/${r})`, s: d, col: '#fbbf24' });
+      }
+      if (en > 0) cola.push({ n: '🧊 ENFRIAMIENTO FINAL', s: en, col: '#60a5fa' });
+      if (cola.length) sigFase();
+    }
+
+    function sigFase() {
+      clearInterval(ti);
+      if(!cola.length){
+        document.getElementById('t-fase').innerText='✅ COMPLETADO';
+        document.getElementById('t-fase').style.color='#34d399';
+        timbre(1046,3);
+        liberarPantalla();
+        return;
+      }
+      activarPantalla();
+      fase=cola.shift(); sl=fase.s; pausado=false;
+      document.getElementById('btn-pausa').innerText='Pausar';
+      const l=document.getElementById('t-fase'); l.innerText=fase.n; l.style.color=fase.col;
+      upd(); timbre(660,1);
+      ti=setInterval(()=>{
+        if(pausado)return;
+        sl--; upd();
+        if(sl<=3&&sl>0)timbre(520,1);
+        if(sl<=0){ clearInterval(ti); timbre(880,2); sigFase(); }
+      },1000);
+    }
+
+    function pausarReanudar() {
+      if(!fase)return;
+      pausado=!pausado;
+      document.getElementById('btn-pausa').innerText=pausado?'Reanudar':'Pausar';
+      if(pausado) liberarPantalla(); else activarPantalla();
+    }
+
+    function resetCircuito() {
+      clearInterval(ti); cola=[]; fase=null; sl=0; upd();
+      document.getElementById('t-fase').innerText='LISTO';
+      document.getElementById('t-fase').style.color='#60a5fa';
+      liberarPantalla();
+    }
+  </script>
+</body>
+</html>
