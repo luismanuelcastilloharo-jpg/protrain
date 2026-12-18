@@ -8,26 +8,29 @@
   <meta name="apple-mobile-web-app-title" content="ProTrain">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#0b1120">
+  <meta property="og:title" content="ProTrain • Tu App de Entrenamiento">
+  <meta property="og:description" content="Accede a tus rutinas, calendario, récords y cronómetro Focus en vivo.">
+  <meta property="og:type" content="website">
   <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 180 180'%3E%3Crect width='180' height='180' rx='40' fill='%232563eb'/%3E%3Ctext x='90' y='112' font-family='-apple-system,sans-serif' font-size='76' font-weight='bold' fill='white' text-anchor='middle'%3EPT%3C/text%3E%3C/svg%3E">
   <title>ProTrain</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
-    body { background: #0b1120; color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, sans-serif; padding: 16px 16px 95px; }
+    body { background: #0b1120; color: #f8fafc; font-family: -apple-system, sans-serif; padding: 16px 16px 90px; }
     .card { background: #1e293b; border: 1px solid #334155; border-radius: 16px; padding: 18px; max-width: 480px; margin: 0 auto 14px; }
     .logo { width: 56px; height: 56px; background: #2563eb; border-radius: 14px; display: flex; align-items: center; justify-content: center; margin: 0 auto 12px; font-weight: bold; font-size: 20px; }
     input, select, textarea { width: 100%; background: #0f172a; border: 1px solid #334155; color: #fff; border-radius: 10px; padding: 11px; margin-bottom: 10px; font-size: 14px; }
     .btn { width: 100%; border: none; border-radius: 10px; padding: 12px; font-weight: bold; color: #fff; cursor: pointer; background: #2563eb; font-size: 14px; }
-    .btn-green { background: #059669; }
-    .btn-amber { background: #d97706; }
-    .btn-dark { background: #334155; }
+    .btn-green { background: #059669; } .btn-amber { background: #d97706; } .btn-dark { background: #334155; }
     .hidden { display: none !important; }
     .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
     .grid-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; margin-bottom: 10px; }
-    pre { background: #0f172a; padding: 12px; border-radius: 10px; white-space: pre-wrap; margin: 10px 0; font-family: inherit; font-size: 14px; line-height: 1.45; }
-    pre a { color: #60a5fa; text-decoration: none; font-weight: bold; display: inline-block; margin-top: 2px; }
-    nav { position: fixed; bottom: 0; left: 0; right: 0; background: #0f172a; border-top: 1px solid #1e293b; display: flex; justify-content: space-around; padding: 12px 6px calc(12px + env(safe-area-inset-bottom)); z-index: 50; }
-    nav button { background: none; border: none; color: #94a3b8; font-size: 13px; cursor: pointer; font-weight: 500; }
-    .sync-badge { display: inline-block; font-size: 10px; padding: 2px 8px; border-radius: 99px; background: #064e3b; color: #34d399; margin-top: 4px; }
+    pre { background: #0f172a; padding: 12px; border-radius: 10px; white-space: pre-wrap; margin: 10px 0; font-family: inherit; font-size: 14px; }
+    nav { position: fixed; bottom: 0; left: 0; right: 0; background: #0f172a; border-top: 1px solid #1e293b; display: flex; justify-content: space-around; padding: 12px; z-index: 50; }
+    nav button { background: none; border: none; color: #94a3b8; font-size: 13px; cursor: pointer; }
+    .sync-badge { display: inline-block; font-size: 10px; padding: 2px 7px; border-radius: 99px; background: #064e3b; color: #34d399; margin-top: 4px; }
+    .online-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
+    .chip-filtro { padding: 6px 10px; border-radius: 99px; font-size: 11px; font-weight: bold; border: 1px solid #334155; background: #0f172a; color: #cbd5e1; cursor: pointer; white-space: nowrap; }
+    .chip-filtro.activo { background: #2563eb; color: #fff; border-color: #60a5fa; }
   </style>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
@@ -58,7 +61,7 @@
 
     <div id="v-alumnos" class="hidden">
       <div style="display: flex; justify-content: space-between; align-items: center; max-width: 480px; margin: 0 auto 12px;">
-        <span style="font-size: 12px; color: #94a3b8; font-weight: bold;">MIS ALUMNOS</span>
+        <span style="font-size: 12px; color: #94a3b8; font-weight: bold;">MIS ALUMNOS (EN VIVO)</span>
         <button onclick="nuevoAlumno()" class="btn" style="width: auto; padding: 7px 12px; font-size: 12px;">+ Nuevo Alumno</button>
       </div>
       <div id="lista-alumnos"></div>
@@ -66,11 +69,8 @@
         <h4 style="margin-bottom: 12px; color: #60a5fa;">Programar Entreno</h4>
         <select id="sel-plantilla" onchange="cargarPlantilla()"></select>
         <select id="sel-alumno"></select>
-        <div class="grid-2">
-          <input type="date" id="f-fecha">
-          <input type="text" id="f-titulo" placeholder="Título sesión">
-        </div>
-        <textarea id="f-ejercicios" rows="4" placeholder="Ejercicios, series y enlaces de vídeo..."></textarea>
+        <div class="grid-2"><input type="date" id="f-fecha"><input type="text" id="f-titulo" placeholder="Título sesión"></div>
+        <textarea id="f-ejercicios" rows="3" placeholder="Ejercicios, series y enlaces de vídeo..."></textarea>
         <div class="grid-2" style="margin-bottom:0;">
           <button onclick="guardarPlantilla()" class="btn btn-dark" style="font-size:13px;">📋 Guardar Plantilla</button>
           <button onclick="guardarEntreno()" class="btn btn-green" style="font-size:13px;">Guardar en Calendario</button>
@@ -85,13 +85,13 @@
     <nav>
       <button id="b-alumnos" onclick="ver('alumnos')" class="hidden">👥 Alumnos</button>
       <button id="b-records" onclick="ver('records')">🏆 Récords</button>
-      <button id="b-agenda" onclick="ver('agenda')">📅 Calendario</button>
-      <button id="b-timer" onclick="ver('timer')">⏱️ Cronómetro</button>
+      <button onclick="ver('agenda')">📅 Calendario</button>
+      <button onclick="ver('timer')">⏱️ Cronómetro</button>
     </nav>
   </div>
 
   <script>
-    // --- 1. CONFIGURACIÓN FIREBASE (Proyecto ProTrain) ---
+    // --- 1. CONFIGURACIÓN FIREBASE ---
     const firebaseConfig = {
       projectId: "protrain-ba65c",
       appId: "1:474889359850:web:838a3a301881bc52ee6293"
@@ -100,14 +100,21 @@
     const firestore = firebase.firestore();
     const docRef = firestore.collection('protrain_app').doc('datos_maestros');
 
+    // Paleta de colores distintivos para cada alumno
+    const PALETA = ['#38bdf8', '#f472b6', '#fbbf24', '#a78bfa', '#34d399', '#fb923c', '#f87171', '#2dd4bf'];
+    function colorAlumno(u, idx) {
+      if (u && u.col) return u.col;
+      return PALETA[(idx >= 0 ? idx : (u ? u.id : 0)) % PALETA.length];
+    }
+
     // --- 2. DATOS BASE Y SINCRONIZACIÓN ---
     const HOY = new Date().toISOString().slice(0, 10);
     const BASE = {
       u: [
-        { id: 1, n: 'Entrenador', r: 'admin', p: '1234', o: 'Administración ProTrain' },
-        { id: 2, n: 'Alumno Calistenia', r: 'user', p: '1111', o: 'Calistenia Focus • Fuerza & Control' },
-        { id: 3, n: 'Alumno Ibiza', r: 'user', p: '2222', o: 'Running & Resistencia Focus' },
-        { id: 4, n: 'Alumna Cadera', r: 'user', p: '3333', o: 'Movilidad, Fuerza & Control Focus' }
+        { id: 1, n: 'Entrenador', r: 'admin', p: '1234', o: 'Administración ProTrain', col: '#60a5fa' },
+        { id: 2, n: 'Alumno Calistenia', r: 'user', p: '1111', o: 'Calistenia Focus • Fuerza & Control', col: '#38bdf8' },
+        { id: 3, n: 'Alumno Ibiza', r: 'user', p: '2222', o: 'Running & Resistencia Focus', col: '#fbbf24' },
+        { id: 4, n: 'Alumna Cadera', r: 'user', p: '3333', o: 'Movilidad, Fuerza & Control Focus', col: '#f472b6' }
       ],
       s: [
         { id: 1, uid: 2, f: HOY, t: 'Calistenia Fuerza', e: '1. Muscle-up 4x5\n2. Front Lever 3x8s', ok: false, rpe: '', dol: '0', com: '' },
@@ -124,14 +131,17 @@
         { t: 'Calistenia: Fuerza e Isométricos', e: '1. Muscle-up en barra: 4x5\n2. Front Lever Hold: 3x8s (Descanso 2m)\n3. Fondos en paralelas: 4x8' },
         { t: 'Media Maratón Ibiza: Rodaje', e: '1. Movilidad articular: 10 min\n2. Rodaje continuo: 12 km ritmo controlado\n3. Core: 3x45s' },
         { t: 'Cadera: Fuerza y Movilidad', e: '1. Puente glúteo isométrico: 3x20s\n2. Sentadilla parcial controlada: 3x10\n3. Movilidad sin impacto: 10 min' }
-      ]
+      ],
+      online: {}
     };
 
     let db = JSON.parse(localStorage.getItem('pt_v3')) || BASE;
     if (!db.prs) db.prs = BASE.prs;
     if (!db.plantillas) db.plantillas = BASE.plantillas;
+    if (!db.online) db.online = {};
 
-    let yo = null, calFecha = new Date(), calDiaSel = HOY, calModo = 'mes';
+    let yo = null, calFecha = new Date(), calDiaSel = HOY, calModo = 'mes', filtroAlumnoAgenda = 'todos';
+    let heartbeatTimer = null;
 
     function save() {
       localStorage.setItem('pt_v3', JSON.stringify(db));
@@ -139,12 +149,35 @@
       if (ind) { ind.innerText = '↻ Guardando...'; ind.style.color = '#fbbf24'; }
       docRef.set(db).then(() => {
         if (ind) { ind.innerText = '● Sincronizado en vivo'; ind.style.color = '#34d399'; }
-      }).catch(err => {
-        console.error(err);
+      }).catch(() => {
         if (ind) { ind.innerText = '⚠ Modo local (sin red)'; ind.style.color = '#f87171'; }
       });
     }
 
+    // Latido de presencia en línea (cada 25 segundos)
+    function enviarLatido() {
+      if (!yo) return;
+      if (!db.online) db.online = {};
+      db.online[yo.id] = Date.now();
+      localStorage.setItem('pt_v3', JSON.stringify(db));
+      docRef.update({ ['online.' + yo.id]: Date.now() }).catch(() => {
+        docRef.set(db).catch(() => {});
+      });
+    }
+
+    function estadoConexion(uid) {
+      const ts = (db.online && db.online[uid]) ? db.online[uid] : 0;
+      if (!ts) return { activo: false, texto: 'Sin conexión reciente' };
+      const diffSeg = Math.floor((Date.now() - ts) / 1000);
+      if (diffSeg < 65) return { activo: true, texto: 'En línea ahora' };
+      const mins = Math.floor(diffSeg / 60);
+      if (mins < 60) return { activo: false, texto: `Visto hace ${mins}m` };
+      const horas = Math.floor(mins / 60);
+      if (horas < 24) return { activo: false, texto: `Visto hace ${horas}h` };
+      return { activo: false, texto: 'Desconectado' };
+    }
+
+    // Escucha cambios en tiempo real desde Firebase
     docRef.onSnapshot(snap => {
       const st = document.getElementById('cloud-status');
       if (snap.exists) {
@@ -153,6 +186,7 @@
           db = nube;
           if (!db.prs) db.prs = [];
           if (!db.plantillas) db.plantillas = [];
+          if (!db.online) db.online = {};
           localStorage.setItem('pt_v3', JSON.stringify(db));
           if (yo) {
             yo = db.u.find(x => x.id === yo.id) || yo;
@@ -192,10 +226,18 @@
         document.getElementById('b-alumnos').classList.add('hidden');
         ver('agenda');
       }
+      enviarLatido();
+      clearInterval(heartbeatTimer);
+      heartbeatTimer = setInterval(enviarLatido, 25000);
       pintar();
     }
 
     function salir() {
+      if (yo && db.online) {
+        db.online[yo.id] = Date.now() - 120000;
+        docRef.update({ ['online.' + yo.id]: db.online[yo.id] }).catch(() => {});
+      }
+      clearInterval(heartbeatTimer);
       yo = null;
       document.getElementById('pin-input').value = '';
       document.getElementById('app-screen').classList.add('hidden');
@@ -219,30 +261,48 @@
       alert('PIN cambiado a ' + yo.p);
     }
 
-    // --- 4. ALUMNOS, PLANTILLAS Y CALENDARIO ---
+    // --- 4. ALUMNOS, PLANTILLAS Y CALENDARIO POR COLORES ---
     function formatearTexto(txt) {
       const esc = (txt || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
-      return esc.replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank" rel="noopener">▶ Ver Vídeo Técnico</a>');
+      return esc.replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank" style="color:#60a5fa;text-decoration:underline;font-weight:bold;">▶ Ver Vídeo Técnico</a>');
     }
 
     function pintar() {
       const cl = db.u.filter(x => x.r === 'user');
-      document.getElementById('lista-alumnos').innerHTML = cl.map(c => `
-        <div class="card">
+      cl.forEach((c, idx) => { if (!c.col) c.col = PALETA[idx % PALETA.length]; });
+
+      document.getElementById('lista-alumnos').innerHTML = cl.map((c, idx) => {
+        const col = colorAlumno(c, idx);
+        const est = estadoConexion(c.id);
+        return `
+        <div class="card" style="border-left: 5px solid ${col};">
           <div style="display:flex;justify-content:space-between;align-items:start;">
             <div>
-              <strong>${c.n}</strong> <span style="font-size:11px;color:#94a3b8;">(PIN: ${c.p})</span>
-              <div style="font-size:12px;color:#60a5fa;margin-top:4px;">${c.o}</div>
+              <div style="display:flex;align-items:center;gap:6px;">
+                <span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:${col};"></span>
+                <strong>${c.n}</strong>
+                <span style="font-size:11px;color:#94a3b8;">(PIN: ${c.p})</span>
+              </div>
+              <div style="font-size:11px;margin-top:4px;color:${est.activo ? '#34d399' : '#94a3b8'};">
+                <span class="online-dot" style="background:${est.activo ? '#34d399' : '#64748b'};"></span>${est.texto}
+              </div>
+              <div style="font-size:12px;color:#cbd5e1;margin-top:4px;">${c.o}</div>
             </div>
             <button onclick="editarAlumno(${c.id})" class="btn btn-dark" style="width:auto;padding:6px 10px;font-size:11px;">✏️ Editar</button>
           </div>
-        </div>`).join('');
+        </div>`;
+      }).join('');
 
       document.getElementById('sel-alumno').innerHTML = cl.map(c => `<option value="${c.id}">${c.n}</option>`).join('');
       document.getElementById('sel-plantilla').innerHTML = '<option value="">-- Cargar rutina guardada --</option>' +
         (db.plantillas || []).map((p, i) => `<option value="${i}">${p.t}</option>`).join('');
 
-      const sesVis = yo.r === 'admin' ? db.s : db.s.filter(x => x.uid === yo.id);
+      // Sesiones visibles (con filtro por alumno si es entrenador)
+      let sesVis = yo.r === 'admin' ? db.s : db.s.filter(x => x.uid === yo.id);
+      if (yo.r === 'admin' && filtroAlumnoAgenda !== 'todos') {
+        sesVis = sesVis.filter(x => x.uid === Number(filtroAlumnoAgenda));
+      }
+
       const meses = ['Enero','Febrero','Marzo','Abril','Mayo','Junio','Julio','Agosto','Septiembre','Octubre','Noviembre','Diciembre'];
       const y = calFecha.getFullYear(), m = calFecha.getMonth();
       let dias = [];
@@ -261,13 +321,43 @@
         const iso = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
         const delDia = sesVis.filter(s => s.f === iso);
         const sel = iso === calDiaSel;
-        const pto = delDia.length ? `<div style="width:6px;height:6px;border-radius:50%;margin:3px auto 0;background:${delDia.every(x=>x.ok)?'#34d399':'#60a5fa'};"></div>` : '<div style="height:9px;"></div>';
-        return `<div onclick="selDia('${iso}')" style="text-align:center;padding:8px 2px;border-radius:10px;cursor:pointer;background:${sel?'#2563eb':'#0f172a'};border:1px solid ${sel?'#60a5fa':'#1e293b'};font-size:13px;">${d.getDate()}${pto}</div>`;
+
+        // Puntos de colores por alumno en cada día del calendario
+        let puntosHtml = '<div style="height:9px;"></div>';
+        if (delDia.length) {
+          if (yo.r === 'admin') {
+            const dots = delDia.map(s => {
+              const idxAl = cl.findIndex(u => u.id === s.uid);
+              const al = cl[idxAl];
+              const c = colorAlumno(al, idxAl);
+              return `<span style="display:inline-block;width:6px;height:6px;border-radius:50%;background:${c};opacity:${s.ok?'1':'0.85'};border:${s.ok?'1px solid #fff':'none'};"></span>`;
+            }).join('');
+            puntosHtml = `<div style="display:flex;justify-content:center;gap:2px;margin-top:3px;min-height:6px;">${dots}</div>`;
+          } else {
+            puntosHtml = `<div style="width:6px;height:6px;border-radius:50%;margin:3px auto 0;background:${delDia.every(x=>x.ok)?'#34d399':'#60a5fa'};"></div>`;
+          }
+        }
+
+        return `<div onclick="selDia('${iso}')" style="text-align:center;padding:8px 2px;border-radius:10px;cursor:pointer;background:${sel?'#2563eb':'#0f172a'};border:1px solid ${sel?'#60a5fa':'#1e293b'};font-size:13px;">${d.getDate()}${puntosHtml}</div>`;
       }).join('');
+
+      // Barra de leyenda y filtro rápido por color para el entrenador
+      const leyendaHtml = yo.r === 'admin' ? `
+        <div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin-bottom:8px;">
+          <button onclick="filtroAlumnoAgenda='todos';pintar()" class="chip-filtro ${filtroAlumnoAgenda==='todos'?'activo':''}">Todos</button>
+          ${cl.map((c, idx) => {
+            const col = colorAlumno(c, idx);
+            const act = String(filtroAlumnoAgenda) === String(c.id);
+            return `<button onclick="filtroAlumnoAgenda='${c.id}';pintar()" class="chip-filtro ${act?'activo':''}" style="border-color:${col};">
+              <span style="display:inline-block;width:8px;height:8px;border-radius:50%;background:${col};margin-right:4px;"></span>${c.n.split(' ')[0]}
+            </button>`;
+          }).join('')}
+        </div>` : '';
 
       const sesDia = sesVis.filter(s => s.f === calDiaSel);
       document.getElementById('v-agenda').innerHTML = `
         <div class="card">
+          ${leyendaHtml}
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
             <button onclick="moverCal(-1)" class="btn btn-dark" style="width:auto;padding:6px 12px;">◀</button>
             <strong>${meses[m]} ${y}</strong>
@@ -277,35 +367,34 @@
             <button onclick="calModo='mes';pintar()" class="btn ${calModo==='mes'?'':'btn-dark'}" style="padding:7px;font-size:12px;">Mes</button>
             <button onclick="calModo='semana';pintar()" class="btn ${calModo==='semana'?'':'btn-dark'}" style="padding:7px;font-size:12px;">Semana</button>
           </div>
-          <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:11px;color:#94a3b8;margin-bottom:6px;">
-            <div>L</div><div>M</div><div>X</div><div>J</div><div>V</div><div>S</div><div>D</div>
-          </div>
+          <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:11px;color:#94a3b8;margin-bottom:6px;"><div>L</div><div>M</div><div>X</div><div>J</div><div>V</div><div>S</div><div>D</div></div>
           <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;">${celdas}</div>
         </div>
         <div style="max-width:480px;margin:0 auto 10px;font-size:12px;color:#94a3b8;font-weight:bold;">ENTRENOS DEL ${calDiaSel}</div>
         ${sesDia.map(s => {
-          const al = db.u.find(u => u.id === s.uid);
-          return `
-            <div class="card">
-              <div style="display:flex;justify-content:space-between;">
-                <div>
-                  <div style="font-size:12px;color:#60a5fa;font-weight:bold;">${yo.r==='admin'&&al?al.n:s.f}</div>
-                  <h4>${s.t}</h4>
+          const idxAl = cl.findIndex(u => u.id === s.uid);
+          const al = cl[idxAl];
+          const col = colorAlumno(al, idxAl);
+          return `<div class="card" style="border-left: 5px solid ${col};">
+            <div style="display:flex;justify-content:space-between;align-items:start;">
+              <div>
+                <div style="display:inline-block;font-size:11px;padding:2px 8px;border-radius:99px;background:${col}22;color:${col};font-weight:bold;margin-bottom:4px;">
+                  ${yo.r==='admin'&&al ? al.n : s.f}
                 </div>
-                ${yo.r==='admin'?`<button onclick="borrarEntreno(${s.id})" style="background:none;border:none;color:#f87171;cursor:pointer;font-size:16px;">🗑️</button>`:''}
+                <h4>${s.t}</h4>
               </div>
-              <pre>${formatearTexto(s.e)}</pre>
-              ${!s.ok ? `
-                <div class="grid-2">
-                  <input id="r-${s.id}" type="number" min="1" max="10" placeholder="Esfuerzo 1-10">
-                  <input id="d-${s.id}" type="number" min="0" max="10" placeholder="Dolor 0-10">
-                </div>
-                <input id="c-${s.id}" placeholder="Notas y sensaciones...">
-                <button onclick="fin(${s.id})" class="btn btn-green" style="padding:10px;">Completar Entreno</button>
-              ` : `
-                <div style="font-size:12px;color:#34d399;">✓ Hecho | Esfuerzo: ${s.rpe||'-'}/10 | Dolor: ${s.dol||'0'}/10 ${s.com?'('+s.com+')':''}</div>
-              `}
-            </div>`;
+              ${yo.r==='admin'?`<button onclick="borrarEntreno(${s.id})" style="background:none;border:none;color:#f87171;cursor:pointer;">🗑️</button>`:''}
+            </div>
+            <pre>${formatearTexto(s.e)}</pre>
+            ${!s.ok ? `
+              <div class="grid-2">
+                <input id="r-${s.id}" type="number" min="1" max="10" placeholder="Esfuerzo 1-10">
+                <input id="d-${s.id}" type="number" min="0" max="10" placeholder="Dolor 0-10">
+              </div>
+              <input id="c-${s.id}" placeholder="Notas y sensaciones...">
+              <button onclick="fin(${s.id})" class="btn btn-green" style="padding:10px;">Completar Entreno</button>
+            ` : `<div style="font-size:12px;color:#34d399;">✓ Hecho | Esfuerzo: ${s.rpe||'-'}/10 | Dolor: ${s.dol||'0'}/10 ${s.com?'('+s.com+')':''}</div>`}
+          </div>`;
         }).join('') || '<div class="card" style="text-align:center;color:#94a3b8;font-size:13px;">Sin entrenos este día.</div>'}`;
     }
 
@@ -327,7 +416,8 @@
       const n = prompt('Nombre:'); if (!n) return;
       const p = prompt('PIN 4 dígitos:'); if (!p) return;
       const o = prompt('Objetivo:');
-      db.u.push({ id: Date.now(), n, r: 'user', p, o: o || '' });
+      const clCount = db.u.filter(x => x.r === 'user').length;
+      db.u.push({ id: Date.now(), n, r: 'user', p, o: o || '', col: PALETA[clCount % PALETA.length] });
       save(); pintar();
     }
     function cargarPlantilla() {
@@ -398,7 +488,7 @@
             </div>
             <div style="display:flex;gap:6px;">
               <button onclick="editRecord(${p.id})" class="btn btn-dark" style="width:auto;padding:6px 10px;font-size:11px;">✏️</button>
-              <button onclick="delRecord(${p.id})" style="background:none;border:none;color:#f87171;cursor:pointer;font-size:16px;">🗑️</button>
+              <button onclick="delRecord(${p.id})" style="background:none;border:none;color:#f87171;cursor:pointer;">🗑️</button>
             </div>
           </div>
         `).join('') || '<div class="card" style="text-align:center;color:#94a3b8;font-size:13px;">Aún no hay récords registrados. ¡A por el primero!</div>'}
@@ -423,13 +513,44 @@
       if (confirm('¿Borrar esta marca?')) { db.prs = db.prs.filter(x => x.id !== id); save(); pintarRecords(); }
     }
 
-    // --- 6. CRONÓMETRO FOCUS + PANTALLA ACTIVA ---
+    // --- 6. CRONÓMETRO FOCUS CON AUDIO DESBLOQUEADO EN MÓVIL Y VOZ ---
     let wakeLock = null;
     async function activarPantalla() {
       try { if ('wakeLock' in navigator && !wakeLock) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
     }
     function liberarPantalla() {
       try { if (wakeLock) { wakeLock.release(); wakeLock = null; } } catch (e) {}
+    }
+
+    let audioCtx = null, vozActiva = true;
+    function desbloquearAudio() {
+      try {
+        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+        g.gain.setValueAtTime(0.001, audioCtx.currentTime);
+        o.connect(g); g.connect(audioCtx.destination);
+        o.start(); o.stop(audioCtx.currentTime + 0.05);
+      } catch (e) {}
+    }
+
+    function hablar(texto) {
+      if (!vozActiva || !('speechSynthesis' in window)) return;
+      try {
+        window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(texto);
+        u.lang = 'es-ES';
+        u.rate = 1.05;
+        window.speechSynthesis.speak(u);
+      } catch (e) {}
+    }
+
+    function toggleVoz() {
+      vozActiva = !vozActiva;
+      const b = document.getElementById('btn-voz');
+      b.innerText = vozActiva ? '🎙️ Voz ON' : '🔇 Voz OFF';
+      b.style.background = vozActiva ? '#059669' : '#334155';
+      if (vozActiva) hablar('Voz activada');
     }
 
     let presets = JSON.parse(localStorage.getItem('pt_presets')) || [
@@ -439,9 +560,12 @@
     ];
 
     document.getElementById('v-timer').innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:6px;">
         <span style="font-size:12px;color:#94a3b8;font-weight:bold;">TEMPORIZADOR FOCUS</span>
-        <button onclick="guardarPreset()" class="btn btn-dark" style="width:auto;padding:5px 10px;font-size:11px;">💾 Guardar Preset</button>
+        <div style="display:flex;gap:6px;">
+          <button id="btn-voz" onclick="toggleVoz()" class="btn" style="width:auto;padding:5px 10px;font-size:11px;background:#059669;">🎙️ Voz ON</button>
+          <button onclick="guardarPreset()" class="btn btn-dark" style="width:auto;padding:5px 10px;font-size:11px;">💾 Preset</button>
+        </div>
       </div>
       <select id="sel-preset" onchange="cargarPreset()" style="margin-bottom:12px;font-size:13px;"></select>
       <div id="t-fase" style="font-size:14px;color:#60a5fa;font-weight:bold;margin-bottom:4px;">LISTO</div>
@@ -454,9 +578,9 @@
         <div style="grid-column:span 2;">🔁 Rondas / Series (Ej + Desc)<input type="number" id="cfg-rondas" value="4" min="1" style="margin-top:4px;text-align:center;"></div>
       </div>
       <div class="grid-3" style="margin-bottom:10px;">
-        <button onclick="lanzarConPrep('🔥 EJERCICIO','cfg-ej','#34d399')" class="btn btn-dark" style="padding:10px;font-size:12px;">Prep + Ejerc.</button>
-        <button onclick="lanzarFase('😮‍💨 DESCANSO','cfg-de','#fbbf24')" class="btn btn-dark" style="padding:10px;font-size:12px;">Solo Desc.</button>
-        <button onclick="lanzarFase('🧊 ENFRIAMIENTO','cfg-en','#60a5fa')" class="btn btn-dark" style="padding:10px;font-size:12px;">Solo Enfr.</button>
+        <button onclick="lanzarConPrep('🔥 EJERCICIO','cfg-ej','#34d399','Ejercicio')" class="btn btn-dark" style="padding:10px;font-size:12px;">Prep + Ejerc.</button>
+        <button onclick="lanzarFase('😮‍💨 DESCANSO','cfg-de','#fbbf24','Descanso')" class="btn btn-dark" style="padding:10px;font-size:12px;">Solo Desc.</button>
+        <button onclick="lanzarFase('🧊 ENFRIAMIENTO','cfg-en','#60a5fa','Enfriamiento')" class="btn btn-dark" style="padding:10px;font-size:12px;">Solo Enfr.</button>
       </div>
       <button onclick="iniciarCircuito()" class="btn" style="margin-bottom:10px;">▶ Circuito Completo</button>
       <div class="grid-2" style="margin-bottom:0;">
@@ -490,26 +614,53 @@
 
     let ti = null, sl = 0, cola = [], fase = null, pausado = false;
     function timbre(f=880, v=1) {
-      if (navigator.vibrate) navigator.vibrate(v > 1 ? [120, 80, 120] : 120);
-      for(let i=0;i<v;i++) setTimeout(()=>{ try{ const c=new(window.AudioContext||window.webkitAudioContext)(),o=c.createOscillator(); o.type='triangle'; o.frequency.setValueAtTime(f,c.currentTime); o.connect(c.destination); o.start(); o.stop(c.currentTime+0.25); }catch(e){} }, i*300);
+      if (navigator.vibrate) navigator.vibrate(v > 1 ? [200, 80, 200] : 140);
+      for(let i=0;i<v;i++) setTimeout(()=>{
+        try{
+          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+          if (audioCtx.state === 'suspended') audioCtx.resume();
+          const o = audioCtx.createOscillator(), g = audioCtx.createGain();
+          o.type = 'square';
+          o.frequency.setValueAtTime(f, audioCtx.currentTime);
+          g.gain.setValueAtTime(0.35, audioCtx.currentTime);
+          g.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.28);
+          o.connect(g); g.connect(audioCtx.destination);
+          o.start(); o.stop(audioCtx.currentTime + 0.28);
+        }catch(e){}
+      }, i*320);
     }
+
     function upd() { document.getElementById('t-disp').innerText = String(Math.floor(sl/60)).padStart(2,'0')+':'+String(sl%60).padStart(2,'0'); }
-    function lanzarFase(n, id, col) { const s = Number(document.getElementById(id).value)||0; if(s>0){ cola=[{n,s,col}]; sigFase(); } }
-    function lanzarConPrep(n, id, col) { const p = Number(document.getElementById('cfg-prep').value)||0, s = Number(document.getElementById(id).value)||0; cola=[]; if(p>0) cola.push({n:'⏳ PREPÁRATE...',s:p,col:'#c084fc'}); if(s>0) cola.push({n,s,col}); if(cola.length) sigFase(); }
+
+    function lanzarFase(n, id, col, vozTxt) {
+      desbloquearAudio();
+      const s = Number(document.getElementById(id).value)||0;
+      if(s>0){ cola=[{n,s,col,voz:vozTxt||n}]; sigFase(); }
+    }
+
+    function lanzarConPrep(n, id, col, vozTxt) {
+      desbloquearAudio();
+      const p = Number(document.getElementById('cfg-prep').value)||0, s = Number(document.getElementById(id).value)||0;
+      cola=[];
+      if(p>0) cola.push({n:'⏳ PREPÁRATE...',s:p,col:'#c084fc',voz:'Prepárate'});
+      if(s>0) cola.push({n,s,col,voz:vozTxt||n});
+      if(cola.length) sigFase();
+    }
 
     function iniciarCircuito() {
+      desbloquearAudio();
       const p = Number(document.getElementById('cfg-prep').value) || 0;
       const e = Number(document.getElementById('cfg-ej').value) || 0;
       const d = Number(document.getElementById('cfg-de').value) || 0;
       const en = Number(document.getElementById('cfg-en').value) || 0;
       const r = Math.max(1, Number(document.getElementById('cfg-rondas').value) || 1);
       cola = [];
-      if (p > 0) cola.push({ n: '⏳ PREPÁRATE...', s: p, col: '#c084fc' });
+      if (p > 0) cola.push({ n: '⏳ PREPÁRATE...', s: p, col: '#c084fc', voz: 'Prepárate' });
       for (let i = 1; i <= r; i++) {
-        if (e > 0) cola.push({ n: `🔥 EJERCICIO (Ronda ${i}/${r})`, s: e, col: '#34d399' });
-        if (d > 0 && i < r) cola.push({ n: `😮‍💨 DESCANSO (Ronda ${i}/${r})`, s: d, col: '#fbbf24' });
+        if (e > 0) cola.push({ n: `🔥 EJERCICIO (Ronda ${i}/${r})`, s: e, col: '#34d399', voz: `Ejercicio, ronda ${i}` });
+        if (d > 0 && i < r) cola.push({ n: `😮‍💨 DESCANSO (Ronda ${i}/${r})`, s: d, col: '#fbbf24', voz: 'Descanso' });
       }
-      if (en > 0) cola.push({ n: '🧊 ENFRIAMIENTO FINAL', s: en, col: '#60a5fa' });
+      if (en > 0) cola.push({ n: '🧊 ENFRIAMIENTO FINAL', s: en, col: '#60a5fa', voz: 'Enfriamiento final' });
       if (cola.length) sigFase();
     }
 
@@ -519,6 +670,7 @@
         document.getElementById('t-fase').innerText='✅ COMPLETADO';
         document.getElementById('t-fase').style.color='#34d399';
         timbre(1046,3);
+        hablar('Entrenamiento completado');
         liberarPantalla();
         return;
       }
@@ -526,17 +678,20 @@
       fase=cola.shift(); sl=fase.s; pausado=false;
       document.getElementById('btn-pausa').innerText='Pausar';
       const l=document.getElementById('t-fase'); l.innerText=fase.n; l.style.color=fase.col;
-      upd(); timbre(660,1);
+      upd();
+      timbre(660,1);
+      if (fase.voz) hablar(fase.voz);
       ti=setInterval(()=>{
         if(pausado)return;
         sl--; upd();
-        if(sl<=3&&sl>0)timbre(520,1);
+        if(sl<=3&&sl>0){ timbre(520,1); }
         if(sl<=0){ clearInterval(ti); timbre(880,2); sigFase(); }
       },1000);
     }
 
     function pausarReanudar() {
       if(!fase)return;
+      desbloquearAudio();
       pausado=!pausado;
       document.getElementById('btn-pausa').innerText=pausado?'Reanudar':'Pausar';
       if(pausado) liberarPantalla(); else activarPantalla();
