@@ -43,7 +43,7 @@
     <input type="password" inputmode="numeric" id="pin-input" maxlength="4" placeholder="••••" style="text-align: center; font-size: 26px; letter-spacing: 10px;">
     <button onclick="entrar()" class="btn">Entrar</button>
     <p id="err" class="hidden" style="color: #f87171; font-size: 13px; margin-top: 10px;">PIN incorrecto</p>
-    <div id="cloud-status" style="font-size: 11px; color: #64748b; margin-top: 14px;">Conectando con la nube...</div>
+    <div id="cloud-status" style="font-size: 11px; color: #64748b; margin-top: 14px;">Listo (conectando en segundo plano...)</div>
   </div>
 
   <div id="app-screen" class="hidden">
@@ -91,14 +91,6 @@
   </div>
 
   <script>
-    const firebaseConfig = {
-      projectId: "protrain-ba65c",
-      appId: "1:474889359850:web:838a3a301881bc52ee6293"
-    };
-    firebase.initializeApp(firebaseConfig);
-    const firestore = firebase.firestore();
-    const docRef = firestore.collection('protrain_app').doc('datos_maestros');
-
     const PALETA = ['#38bdf8', '#f472b6', '#fbbf24', '#a78bfa', '#34d399', '#fb923c', '#f87171', '#2dd4bf'];
     function colorAlumno(u, idx) {
       if (u && u.col) return u.col;
@@ -114,12 +106,9 @@
         { id: 4, n: 'Alumna Cadera', r: 'user', p: '3333', o: 'Movilidad, Fuerza & Control Focus', col: '#f472b6' }
       ],
       s: [
-        { id: 1, uid: 2, f: HOY, t: 'Calistenia Fuerza', e: '1. Muscle-up 4x5
-2. Front Lever 3x8s', ok: false, rpe: '', dol: '0', com: '' },
-        { id: 2, uid: 3, f: HOY, t: 'Rodaje Ibiza', e: '1. Movilidad 10m
-2. Rodaje 12km suave', ok: false, rpe: '', dol: '0', com: '' },
-        { id: 3, uid: 4, f: HOY, t: 'Fuerza y Cadera', e: '1. Puente glúteo 3x20s
-2. Movilidad sin impacto', ok: false, rpe: '', dol: '0', com: '' }
+        { id: 1, uid: 2, f: HOY, t: 'Calistenia Fuerza', e: '1. Muscle-up 4x5\n2. Front Lever 3x8s', ok: false, rpe: '', dol: '0', com: '' },
+        { id: 2, uid: 3, f: HOY, t: 'Rodaje Ibiza', e: '1. Movilidad 10m\n2. Rodaje 12km suave', ok: false, rpe: '', dol: '0', com: '' },
+        { id: 3, uid: 4, f: HOY, t: 'Fuerza y Cadera', e: '1. Puente glúteo 3x20s\n2. Movilidad sin impacto', ok: false, rpe: '', dol: '0', com: '' }
       ],
       prs: [
         { id: 1, uid: 2, cat: 'Dominadas estrictas', val: '15 reps / +20kg', f: HOY },
@@ -128,35 +117,75 @@
         { id: 4, uid: 4, cat: 'Puente glúteo isométrico', val: '45 seg sin fatiga', f: HOY }
       ],
       plantillas: [
-        { t: 'Calistenia: Fuerza e Isométricos', e: '1. Muscle-up en barra: 4x5
-2. Front Lever Hold: 3x8s (Descanso 2m)
-3. Fondos en paralelas: 4x8' },
-        { t: 'Media Maratón Ibiza: Rodaje', e: '1. Movilidad articular: 10 min
-2. Rodaje continuo: 12 km ritmo controlado
-3. Core: 3x45s' },
-        { t: 'Cadera: Fuerza y Movilidad', e: '1. Puente glúteo isométrico: 3x20s
-2. Sentadilla parcial controlada: 3x10
-3. Movilidad sin impacto: 10 min' }
+        { t: 'Calistenia: Fuerza e Isométricos', e: '1. Muscle-up en barra: 4x5\n2. Front Lever Hold: 3x8s (Descanso 2m)\n3. Fondos en paralelas: 4x8' },
+        { t: 'Media Maratón Ibiza: Rodaje', e: '1. Movilidad articular: 10 min\n2. Rodaje continuo: 12 km ritmo controlado\n3. Core: 3x45s' },
+        { t: 'Cadera: Fuerza y Movilidad', e: '1. Puente glúteo isométrico: 3x20s\n2. Sentadilla parcial controlada: 3x10\n3. Movilidad sin impacto: 10 min' }
       ],
       online: {}
     };
 
-    let db = JSON.parse(localStorage.getItem('pt_v3')) || BASE;
+    let db = BASE;
+    try {
+      const guardado = JSON.parse(localStorage.getItem('pt_v3'));
+      if (guardado && Array.isArray(guardado.u)) db = guardado;
+    } catch (e) {}
     if (!db.prs) db.prs = BASE.prs;
     if (!db.plantillas) db.plantillas = BASE.plantillas;
     if (!db.online) db.online = {};
 
     let yo = null, calFecha = new Date(), calDiaSel = HOY, calModo = 'mes', filtroAlumnoAgenda = 'todos';
-    let heartbeatTimer = null;
+    let heartbeatTimer = null, docRef = null;
+
+    try {
+      if (typeof firebase !== 'undefined') {
+        firebase.initializeApp({
+          projectId: "protrain-ba65c",
+          appId: "1:474889359850:web:838a3a301881bc52ee6293"
+        });
+        const firestore = firebase.firestore();
+        docRef = firestore.collection('protrain_app').doc('datos_maestros');
+
+        docRef.onSnapshot(snap => {
+          const st = document.getElementById('cloud-status');
+          if (snap.exists) {
+            const nube = snap.data();
+            if (nube && Array.isArray(nube.u)) {
+              db = nube;
+              if (!db.prs) db.prs = [];
+              if (!db.plantillas) db.plantillas = [];
+              if (!db.online) db.online = {};
+              localStorage.setItem('pt_v3', JSON.stringify(db));
+              if (yo) {
+                yo = db.u.find(x => x.id === yo.id) || yo;
+                pintar();
+                if (!document.getElementById('v-records').classList.contains('hidden')) pintarRecords();
+              }
+            }
+            if (st) { st.innerText = '☁️ Conectado en tiempo real'; st.style.color = '#34d399'; }
+          } else {
+            docRef.set(db).then(() => {
+              if (st) { st.innerText = '☁️ Conectado en tiempo real'; st.style.color = '#34d399'; }
+            }).catch(() => {});
+          }
+        }, () => {
+          const st = document.getElementById('cloud-status');
+          if (st) { st.innerText = 'Modo local activo'; st.style.color = '#fbbf24'; }
+        });
+      }
+    } catch (e) {
+      const st = document.getElementById('cloud-status');
+      if (st) { st.innerText = 'Modo local activo'; st.style.color = '#fbbf24'; }
+    }
 
     function save() {
       localStorage.setItem('pt_v3', JSON.stringify(db));
       const ind = document.getElementById('live-indicator');
+      if (!docRef) return;
       if (ind) { ind.innerText = '↻ Guardando...'; ind.style.color = '#fbbf24'; }
       docRef.set(db).then(() => {
         if (ind) { ind.innerText = '● Sincronizado en vivo'; ind.style.color = '#34d399'; }
       }).catch(() => {
-        if (ind) { ind.innerText = '⚠ Modo local (sin red)'; ind.style.color = '#f87171'; }
+        if (ind) { ind.innerText = '⚠ Guardado local'; ind.style.color = '#fbbf24'; }
       });
     }
 
@@ -165,7 +194,9 @@
       if (!db.online) db.online = {};
       db.online[yo.id] = Date.now();
       localStorage.setItem('pt_v3', JSON.stringify(db));
-      docRef.update({ ['online.' + yo.id]: Date.now() }).catch(() => { docRef.set(db).catch(() => {}); });
+      if (docRef) {
+        docRef.update({ ['online.' + yo.id]: Date.now() }).catch(() => { docRef.set(db).catch(() => {}); });
+      }
     }
 
     function estadoConexion(uid) {
@@ -180,36 +211,11 @@
       return { activo: false, texto: 'Desconectado' };
     }
 
-    docRef.onSnapshot(snap => {
-      const st = document.getElementById('cloud-status');
-      if (snap.exists) {
-        const nube = snap.data();
-        if (nube && nube.u) {
-          db = nube;
-          if (!db.prs) db.prs = [];
-          if (!db.plantillas) db.plantillas = [];
-          if (!db.online) db.online = {};
-          localStorage.setItem('pt_v3', JSON.stringify(db));
-          if (yo) {
-            yo = db.u.find(x => x.id === yo.id) || yo;
-            pintar();
-            if (!document.getElementById('v-records').classList.contains('hidden')) pintarRecords();
-          }
-        }
-        if (st) { st.innerText = '☁️ Conectado en tiempo real'; st.style.color = '#34d399'; }
-      } else {
-        docRef.set(db).then(() => { if (st) { st.innerText = '☁️ Base de datos inicializada'; st.style.color = '#34d399'; } });
-      }
-    }, () => {
-      const st = document.getElementById('cloud-status');
-      if (st) { st.innerText = 'Modo offline (datos locales)'; st.style.color = '#fbbf24'; }
-    });
-
     document.getElementById('pin-input').addEventListener('keyup', e => { if (e.key === 'Enter') entrar(); });
 
     function entrar() {
       const p = document.getElementById('pin-input').value.trim();
-      yo = db.u.find(x => x.p === p);
+      yo = db.u.find(x => String(x.p) === p);
       if (!yo) return document.getElementById('err').classList.remove('hidden');
       document.getElementById('err').classList.add('hidden');
       document.getElementById('login-screen').classList.add('hidden');
@@ -229,7 +235,7 @@
     function salir() {
       if (yo && db.online) {
         db.online[yo.id] = Date.now() - 120000;
-        docRef.update({ ['online.' + yo.id]: db.online[yo.id] }).catch(() => {});
+        if (docRef) docRef.update({ ['online.' + yo.id]: db.online[yo.id] }).catch(() => {});
       }
       clearInterval(heartbeatTimer);
       yo = null;
@@ -491,7 +497,6 @@
       if (confirm('¿Borrar esta marca?')) { db.prs = db.prs.filter(x => x.id !== id); save(); pintarRecords(); }
     }
 
-    // --- 6. CRONÓMETRO CON AUDIO WAV REAL (FUNCIONA EN IPHONE Y ANDROID SIN BLOQUEOS) ---
     let wakeLock = null;
     async function activarPantalla() {
       try { if ('wakeLock' in navigator && !wakeLock) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
@@ -500,7 +505,6 @@
       try { if (wakeLock) { wakeLock.release(); wakeLock = null; } } catch (e) {}
     }
 
-    // Genera un archivo WAV real en memoria para que el móvil lo trate como música/multimedia
     function crearWavBeep(freq, durSec) {
       const sr = 22050, samples = Math.floor(sr * durSec), buf = new ArrayBuffer(44 + samples * 2), v = new DataView(buf);
       const wStr = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
