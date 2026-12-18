@@ -31,9 +31,35 @@
     .online-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 4px; vertical-align: middle; }
     .chip-filtro { padding: 6px 10px; border-radius: 99px; font-size: 11px; font-weight: bold; border: 1px solid #334155; background: #0f172a; color: #cbd5e1; cursor: pointer; white-space: nowrap; }
     .chip-filtro.activo { background: #2563eb; color: #fff; border-color: #60a5fa; }
+
+    .timer-topline { margin-bottom:10px; }
+    .timer-brand { color:#eff43b; font-size:clamp(15px,4vw,19px); line-height:1.05; font-weight:900; letter-spacing:.35px; text-transform:uppercase; }
+    .timer-subbrand { color:#eff43b; font-size:11px; font-weight:900; margin-top:3px; letter-spacing:.7px; }
+    .timer-tools { display:flex; justify-content:center; gap:5px; margin-top:9px; }
+    .timer-tools .btn { width:auto; padding:5px 8px; font-size:10px; }
+    .timer-preset { background:#171717; border:1px solid #494949; color:#fff; margin:4px 0 10px; }
+    .timer-screen { background:#050505; border:1px solid #383838; border-radius:8px; overflow:hidden; padding:12px 10px 10px; }
+    .timer-phase { color:#f2f2e8; font-size:clamp(21px,6vw,29px); font-weight:900; letter-spacing:.5px; line-height:1.1; }
+    .timer-digits { color:#f4f4ed; font-size:clamp(66px,19vw,92px); font-weight:900; letter-spacing:-4px; line-height:1.12; font-variant-numeric:tabular-nums; }
+    .timer-next { background:#8df33f; color:#080808; display:flex; flex-direction:column; padding:5px 8px 3px; margin:7px -10px 10px; font-weight:900; }
+    .timer-next span { font-size:12px; letter-spacing:1px; }
+    .timer-next strong { font-size:25px; line-height:1.05; font-variant-numeric:tabular-nums; }
+    .timer-stats { display:grid; grid-template-columns:1fr 1fr 1fr; align-items:center; gap:5px; }
+    .timer-stat { display:flex; flex-direction:column; align-items:center; gap:3px; }
+    .timer-stat strong { color:#65c8f2; font-size:32px; line-height:1; font-variant-numeric:tabular-nums; }
+    .timer-stat span,.timer-ring-wrap small { color:#f2f2e8; font-size:8px; font-weight:900; line-height:1.2; }
+    .timer-ring-wrap { display:flex; flex-direction:column; align-items:center; gap:3px; }
+    .timer-ring { width:48px; height:48px; border-radius:50%; display:grid; place-items:center; background:conic-gradient(#eff43b 0deg,#eff43b 0deg,#333 0deg 360deg); position:relative; }
+    .timer-ring:before { content:''; position:absolute; inset:6px; border-radius:50%; background:#080808; }
+    .timer-ring span { position:relative; z-index:1; color:#eff43b; font-size:17px; }
+    .timer-settings { display:grid; grid-template-columns:1fr 1fr; gap:8px; text-align:left; font-size:11px; color:#b9c0c8; margin:12px 0 8px; }
+    .timer-settings input { background:#171717; border-color:#444; }
+    .timer-round-setting { grid-column:span 2; }
+    @media (max-width:360px) { .timer-digits { letter-spacing:-5px; } .timer-stat strong {font-size:27px;} }
   </style>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+  <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-analytics-compat.js"></script>
 </head>
 <body>
   <div id="login-screen" class="card" style="margin-top: 14vh; text-align: center;">
@@ -100,28 +126,29 @@
     const HOY = new Date().toISOString().slice(0, 10);
     const BASE = {
       u: [
-        { id: 1, n: 'Entrenador', r: 'admin', p: '1234', o: 'Administración ProTrain', col: '#60a5fa' },
-        { id: 2, n: 'Alumno Calistenia', r: 'user', p: '1111', o: 'Calistenia Focus • Fuerza & Control', col: '#38bdf8' },
-        { id: 3, n: 'Alumno Ibiza', r: 'user', p: '2222', o: 'Running & Resistencia Focus', col: '#fbbf24' },
-        { id: 4, n: 'Alumna Cadera', r: 'user', p: '3333', o: 'Movilidad, Fuerza & Control Focus', col: '#f472b6' }
+        { id: 1, n: 'Entrenador', r: 'admin', p: '7056', o: 'Administración ProTrain', col: '#60a5fa' },
+        { id: 2, n: 'Jaume P', r: 'user', p: '6666', o: 'Llegar al Olimpo', col: '#38bdf8' },
+        { id: 3, n: 'Joan R', r: 'user', p: '4391', o: 'La bestia esta despertando, Prep media maraton y Prime', col: '#f472b6' },
+        { id: 4, n: 'Elena', r: 'user', p: '9888', o: 'FOCUS', col: '#fbbf24' }
       ],
       s: [
-        { id: 1, uid: 2, f: HOY, t: 'Calistenia Fuerza', e: '1. Muscle-up 4x5\n2. Front Lever 3x8s', ok: false, rpe: '', dol: '0', com: '' },
-        { id: 2, uid: 3, f: HOY, t: 'Rodaje Ibiza', e: '1. Movilidad 10m\n2. Rodaje 12km suave', ok: false, rpe: '', dol: '0', com: '' },
-        { id: 3, uid: 4, f: HOY, t: 'Fuerza y Cadera', e: '1. Puente glúteo 3x20s\n2. Movilidad sin impacto', ok: false, rpe: '', dol: '0', com: '' }
+        { id: 1797602436044, uid: 2, f: '2026-12-18', t: 'Front lever + Básicos', e: '1º Front en tuck advance 3X15s 120s desc\n2º Dominada explosiva supina 4X2 60s desc\n3º Negativa front advance con parada 1s a 90º 3x2 150s desc\n4º Remo en barra 4x10 60s desc con chaleco', ok: true, rpe: '6', dol: '2', com: 'Tutto benne' },
+        { id: 1797602436045, uid: 3, f: '2026-12-19', t: 'Rodaje suave', e: '1. Calentamiento + Movilidad articular: 5/10 min\n2. Rodaje continuo: 6km a 5:50\n3. Vuelta a la calma (Empezar los primeros metros ritmo suave para calentar bien la musculatura)', ok: false, rpe: '', dol: '0', com: '' },
+        { id: 1797602436046, uid: 3, f: '2026-12-21', t: 'Rodaje regenerativo', e: '1. Calentamiento + Movilidad articular: 5-10 min\n2. Rodaje continuo: 4km a 6:15/6:30\n3. Sensación de dificultad 1-3/10', ok: false, rpe: '', dol: '0', com: '' }
       ],
       prs: [
-        { id: 1, uid: 2, cat: 'Dominadas estrictas', val: '15 reps / +20kg', f: HOY },
-        { id: 2, uid: 2, cat: 'Front Lever Hold', val: '10 seg', f: HOY },
-        { id: 3, uid: 3, cat: 'Rodaje 10K ritmo medio', val: '4:45 min/km', f: HOY },
-        { id: 4, uid: 4, cat: 'Puente glúteo isométrico', val: '45 seg sin fatiga', f: HOY }
+        { id: 1797581614674, uid: 2, cat: 'Fondos en paralelas', val: '27', f: '2026-12-18' },
+        { id: 1797527890228, uid: 2, cat: 'Flexiones de brazo', val: '41', f: '2026-12-18' },
+        { id: 1, uid: 2, cat: 'Dominadas estrictas', val: '21', f: '2026-12-17' },
+        { id: 4, uid: 4, cat: 'Puente glúteo isométrico', val: '45 seg sin fatiga', f: '2026-12-17' }
       ],
       plantillas: [
         { t: 'Calistenia: Fuerza e Isométricos', e: '1. Muscle-up en barra: 4x5\n2. Front Lever Hold: 3x8s (Descanso 2m)\n3. Fondos en paralelas: 4x8' },
         { t: 'Media Maratón Ibiza: Rodaje', e: '1. Movilidad articular: 10 min\n2. Rodaje continuo: 12 km ritmo controlado\n3. Core: 3x45s' },
-        { t: 'Cadera: Fuerza y Movilidad', e: '1. Puente glúteo isométrico: 3x20s\n2. Sentadilla parcial controlada: 3x10\n3. Movilidad sin impacto: 10 min' }
+        { t: 'Cadera: Fuerza y Movilidad', e: '1. Puente glúteo isométrico: 3x20s\n2. Sentadilla parcial controlada: 3x10\n3. Movilidad sin impacto: 10 min' },
+        { t: 'Front lever + Básicos', e: '1º Front en tuck advance 3X15s 120s desc\n2º Dominada explosiva supina 4X2 60s desc\n3º Negativa front advance con parada 1s a 90º 3x2 150s desc\n4º Remo en barra 4x10 60s desc con chaleco' }
       ],
-      online: {}
+      online: { '1': 1797610718814, '2': 1797602436043 }
     };
 
     let db = BASE;
@@ -129,19 +156,81 @@
       const guardado = JSON.parse(localStorage.getItem('pt_v3'));
       if (guardado && Array.isArray(guardado.u)) db = guardado;
     } catch (e) {}
-    if (!db.prs) db.prs = BASE.prs;
-    if (!db.plantillas) db.plantillas = BASE.plantillas;
-    if (!db.online) db.online = {};
+    // Normaliza el esquema compartido de Firestore: u, s, prs, plantillas y online.
+    // Mantiene los campos originales y convierte identificadores a números para
+    // que las comparaciones por uid/id funcionen igual en todos los dispositivos.
+    function normalizarDatos(datos) {
+      const x = (datos && typeof datos === 'object') ? datos : {};
+      x.u = Array.isArray(x.u) ? x.u : BASE.u;
+      x.s = Array.isArray(x.s) ? x.s : [];
+      x.prs = Array.isArray(x.prs) ? x.prs : [];
+      x.plantillas = Array.isArray(x.plantillas) ? x.plantillas : [];
+      x.online = (x.online && typeof x.online === 'object' && !Array.isArray(x.online)) ? x.online : {};
+      x.u = x.u.map(v => ({ ...v, id: Number(v.id) }));
+      x.s = x.s.map(v => ({ ...v, id: Number(v.id), uid: Number(v.uid) }));
+      x.prs = x.prs.map(v => ({ ...v, id: Number(v.id), uid: Number(v.uid) }));
+      x.plantillas = x.plantillas.map(v => ({ ...v }));
+      Object.keys(x.online).forEach(k => { x.online[k] = Number(x.online[k]) || 0; });
+      return x;
+    }
+    db = normalizarDatos(db);
+
+    // Integra los datos actuales sobre los datos locales o de la nube sin duplicar.
+    // Elimina únicamente los registros de demostración que traía la fuente madre.
+    function integrarBase(datos) {
+      const x = normalizarDatos(datos);
+      BASE.u.forEach(item => {
+        const i = x.u.findIndex(v => Number(v.id) === Number(item.id));
+        if (i < 0) x.u.push({ ...item });
+        else x.u[i] = { ...x.u[i], ...item };
+      });
+      x.s = x.s.filter(v => !(
+        (Number(v.id) === 1 && v.t === 'Calistenia Fuerza') ||
+        (Number(v.id) === 2 && v.t === 'Rodaje Ibiza') ||
+        (Number(v.id) === 3 && v.t === 'Fuerza y Cadera')
+      ));
+      BASE.s.forEach(item => {
+        const i = x.s.findIndex(v => Number(v.id) === Number(item.id));
+        if (i < 0) x.s.push({ ...item });
+      });
+      x.prs = x.prs.filter(v => !(
+        (Number(v.id) === 2 && v.cat === 'Front Lever Hold' && v.val === '10 seg') ||
+        (Number(v.id) === 3 && v.cat === 'Rodaje 10K ritmo medio' && v.val === '4:45 min/km')
+      ));
+      BASE.prs.forEach(item => {
+        const i = x.prs.findIndex(v => Number(v.id) === Number(item.id));
+        if (i < 0) x.prs.push({ ...item });
+        else x.prs[i] = { ...x.prs[i], ...item };
+      });
+      BASE.plantillas.forEach(item => {
+        if (!x.plantillas.some(v => v.t === item.t)) x.plantillas.push({ ...item });
+      });
+      return x;
+    }
+    db = integrarBase(db);
+    localStorage.setItem('pt_v3', JSON.stringify(db));
 
     let yo = null, calFecha = new Date(), calDiaSel = HOY, calModo = 'mes', filtroAlumnoAgenda = 'todos';
     let heartbeatTimer = null, docRef = null;
 
     try {
       if (typeof firebase !== 'undefined') {
-        firebase.initializeApp({
+        const firebaseConfig = {
+          apiKey: "AIzaSyBUk26bFdcve7-m9cfCU6HePlc-SCsUUGY",
+          authDomain: "protrain-ba65c.firebaseapp.com",
           projectId: "protrain-ba65c",
-          appId: "1:474889359850:web:838a3a301881bc52ee6293"
-        });
+          storageBucket: "protrain-ba65c.firebasestorage.app",
+          messagingSenderId: "474889359850",
+          appId: "1:474889359850:web:838a3a301881bc52ee6293",
+          measurementId: "G-R27WEPJK9F"
+        };
+        firebase.initializeApp(firebaseConfig);
+        // Analytics se activa cuando el navegador y el entorno lo permiten.
+        if (firebase.analytics && firebase.analytics.isSupported) {
+          firebase.analytics.isSupported().then(supported => {
+            if (supported) firebase.analytics();
+          }).catch(() => {});
+        }
         const firestore = firebase.firestore();
         docRef = firestore.collection('protrain_app').doc('datos_maestros');
 
@@ -150,11 +239,11 @@
           if (snap.exists) {
             const nube = snap.data();
             if (nube && Array.isArray(nube.u)) {
-              db = nube;
-              if (!db.prs) db.prs = [];
-              if (!db.plantillas) db.plantillas = [];
-              if (!db.online) db.online = {};
+              const antes = JSON.stringify(nube);
+              db = integrarBase(nube);
+              const cambioImportacion = JSON.stringify(db) !== antes;
               localStorage.setItem('pt_v3', JSON.stringify(db));
+              if (cambioImportacion) docRef.set(db).catch(() => {});
               if (yo) {
                 yo = db.u.find(x => x.id === yo.id) || yo;
                 pintar();
@@ -192,7 +281,7 @@
     function enviarLatido() {
       if (!yo) return;
       if (!db.online) db.online = {};
-      db.online[yo.id] = Date.now();
+      db.online[String(yo.id)] = Date.now();
       localStorage.setItem('pt_v3', JSON.stringify(db));
       if (docRef) {
         docRef.update({ ['online.' + yo.id]: Date.now() }).catch(() => { docRef.set(db).catch(() => {}); });
@@ -200,7 +289,7 @@
     }
 
     function estadoConexion(uid) {
-      const ts = (db.online && db.online[uid]) ? db.online[uid] : 0;
+      const ts = (db.online && (db.online[uid] || db.online[String(uid)])) ? (db.online[uid] || db.online[String(uid)]) : 0;
       if (!ts) return { activo: false, texto: 'Sin conexión reciente' };
       const diffSeg = Math.floor((Date.now() - ts) / 1000);
       if (diffSeg < 65) return { activo: true, texto: 'En línea ahora' };
@@ -390,6 +479,10 @@
             ` : `<div style="font-size:12px;color:#34d399;">✓ Hecho | Esfuerzo: ${s.rpe||'-'}/10 | Dolor: ${s.dol||'0'}/10 ${s.com?'('+s.com+')':''}</div>`}
           </div>`;
         }).join('') || '<div class="card" style="text-align:center;color:#94a3b8;font-size:13px;">Sin entrenos este día.</div>'}`;
+      if (yo.r === 'admin') {
+        const proximos = sesVis.filter(s => s.f > calDiaSel).sort((a,b) => a.f.localeCompare(b.f));
+        document.getElementById('v-agenda').insertAdjacentHTML('beforeend', `<div class="card"><div style="font-size:12px;color:#60a5fa;font-weight:bold;margin-bottom:8px;">PRÓXIMOS ENTRENAMIENTOS</div>${proximos.map(s => { const al=cl.find(u=>u.id===s.uid); return `<button onclick="selDia('${s.f}')" class="btn btn-dark" style="text-align:left;margin:4px 0;padding:10px;">${s.f} · ${al?al.n:'Alumno'} — ${s.t}</button>`; }).join('') || '<div style="font-size:12px;color:#94a3b8;">No hay más entrenamientos programados.</div>'}</div>`);
+      }
     }
 
     function selDia(iso) { calDiaSel = iso; document.getElementById('f-fecha').value = iso; pintar(); }
@@ -497,6 +590,7 @@
       if (confirm('¿Borrar esta marca?')) { db.prs = db.prs.filter(x => x.id !== id); save(); pintarRecords(); }
     }
 
+    // --- 6. CRONÓMETRO INSTANTÁNEO (WEB AUDIO + PRE-CALENTAMIENTO DE VOZ) ---
     let wakeLock = null;
     async function activarPantalla() {
       try { if ('wakeLock' in navigator && !wakeLock) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
@@ -505,44 +599,58 @@
       try { if (wakeLock) { wakeLock.release(); wakeLock = null; } } catch (e) {}
     }
 
-    function crearWavBeep(freq, durSec) {
-      const sr = 22050, samples = Math.floor(sr * durSec), buf = new ArrayBuffer(44 + samples * 2), v = new DataView(buf);
-      const wStr = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
-      wStr(0, 'RIFF'); v.setUint32(4, 36 + samples * 2, true); wStr(8, 'WAVE'); wStr(12, 'fmt ');
-      v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
-      v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
-      wStr(36, 'data'); v.setUint32(40, samples * 2, true);
-      for (let i = 0; i < samples; i++) {
-        const t = i / sr, env = Math.min(1, (durSec - t) * 15);
-        const s = Math.sin(2 * Math.PI * freq * t) * 0.85 * env;
-        v.setInt16(44 + i * 2, s * 32767, true);
+    let audioCtx = null, vozActiva = true, vozLista = false;
+
+    function getAudioCtx() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (AC) audioCtx = new AC();
       }
-      const bytes = new Uint8Array(buf);
-      let bin = '';
-      for (let i = 0; i < bytes.byteLength; i++) bin += String.fromCharCode(bytes[i]);
-      return 'data:audio/wav;base64,' + btoa(bin);
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
     }
 
-    const sndTick = new Audio(crearWavBeep(580, 0.16));
-    const sndCambio = new Audio(crearWavBeep(880, 0.35));
-    const sndFin = new Audio(crearWavBeep(1046, 0.65));
-    let audioListo = false, vozActiva = true;
+    // Pitido ultrarrápido sin latencia de carga
+    function pitidoInstantaneo(freq, durMs) {
+      try {
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(0.85, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + durMs / 1000);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + durMs / 1000 + 0.02);
+      } catch (e) {}
+    }
 
     function desbloquearAudio() {
-      if (audioListo) return;
-      [sndTick, sndCambio, sndFin].forEach(a => {
-        a.volume = 0.01;
-        a.play().then(() => { a.pause(); a.currentTime = 0; a.volume = 1.0; }).catch(() => {});
-      });
-      audioListo = true;
+      getAudioCtx();
+      if (!vozLista && 'speechSynthesis' in window) {
+        try {
+          const u = new SpeechSynthesisUtterance(' ');
+          u.volume = 0;
+          window.speechSynthesis.speak(u);
+          vozLista = true;
+        } catch (e) {}
+      }
     }
 
     function hablar(texto) {
       if (!vozActiva || !('speechSynthesis' in window)) return;
       try {
-        window.speechSynthesis.cancel();
+        if (window.speechSynthesis.speaking) window.speechSynthesis.cancel();
         const u = new SpeechSynthesisUtterance(texto);
-        u.lang = 'es-ES'; u.rate = 1.05;
+        u.lang = 'es-ES';
+        u.rate = 1.15;
         window.speechSynthesis.speak(u);
       } catch (e) {}
     }
@@ -552,13 +660,15 @@
       const b = document.getElementById('btn-voz');
       b.innerText = vozActiva ? '🎙️ Voz ON' : '🔇 Voz OFF';
       b.style.background = vozActiva ? '#059669' : '#334155';
+      desbloquearAudio();
       if (vozActiva) hablar('Voz activada');
     }
 
     function probarSonido() {
       desbloquearAudio();
-      sndCambio.volume = 1.0; sndCambio.currentTime = 0; sndCambio.play().catch(() => {});
-      hablar('Sonido comprobado');
+      pitidoInstantaneo(880, 220);
+      setTimeout(() => pitidoInstantaneo(1046, 260), 240);
+      hablar('Sonido rápido');
     }
 
     let presets = JSON.parse(localStorage.getItem('pt_presets')) || [
@@ -567,36 +677,46 @@
       { nombre: 'Cadera Controlado (5s prep / 30s ej / 45s desc / 120s enf)', prep: 5, ej: 30, de: 45, en: 120 }
     ];
 
+    document.getElementById('v-timer').style.cssText = 'background:#080808;border:2px solid #e8ed32;border-radius:12px;padding:12px;text-align:center;color:#fff;';
     document.getElementById('v-timer').innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:4px;">
-        <span style="font-size:12px;color:#94a3b8;font-weight:bold;">CRONÓMETRO</span>
-        <div style="display:flex;gap:4px;">
-          <button onclick="probarSonido()" class="btn btn-dark" style="width:auto;padding:5px 8px;font-size:11px;">🔊 Probar</button>
-          <button id="btn-voz" onclick="toggleVoz()" class="btn" style="width:auto;padding:5px 8px;font-size:11px;background:#059669;">🎙️ Voz ON</button>
-          <button onclick="guardarPreset()" class="btn btn-dark" style="width:auto;padding:5px 8px;font-size:11px;">💾</button>
+      <div class="timer-topline">
+        <div class="timer-tools">
+          <button onclick="probarSonido()" class="btn btn-dark">🔊 Probar</button>
+          <button id="btn-voz" onclick="toggleVoz()" class="btn">🎙️ Voz ON</button>
+          <button onclick="guardarPreset()" class="btn btn-dark">💾</button>
         </div>
       </div>
-      <select id="sel-preset" onchange="cargarPreset()" style="margin-bottom:12px;font-size:13px;"></select>
-      <div id="t-fase" style="font-size:14px;color:#60a5fa;font-weight:bold;margin-bottom:4px;">LISTO</div>
-      <div id="t-disp" style="font-size:52px;font-family:monospace;font-weight:bold;background:#0f172a;padding:15px;border-radius:14px;margin-bottom:14px;border:1px solid #334155;">00:00</div>
-      <div class="grid-2" style="text-align:left;font-size:11px;color:#94a3b8;margin-bottom:8px;">
+      <select id="sel-preset" onchange="cargarPreset()" class="timer-preset"></select>
+      <div class="timer-screen">
+        <div id="t-fase" class="timer-phase">PREPÁRATE</div>
+        <div id="t-disp" class="timer-digits">00:05</div>
+        <div class="timer-next">
+          <span>ENTRENAR</span>
+          <strong id="t-next">00:40</strong>
+        </div>
+        <div class="timer-stats">
+          <div class="timer-stat"><strong id="t-rondas">4</strong><span>RONDAS RESTANTES</span></div>
+          <div class="timer-ring-wrap"><div id="t-ring" class="timer-ring"><span id="t-ring-label">●</span></div><small>PROGRESO</small></div>
+          <div class="timer-stat"><strong id="t-ciclos">0</strong><span>CICLOS RESTANTES</span></div>
+        </div>
+      </div>
+      <div class="timer-settings">
         <div>⏳ Prepárate (seg)<input type="number" id="cfg-prep" value="5" style="margin-top:4px;text-align:center;"></div>
         <div>🔥 Ejercicio (seg)<input type="number" id="cfg-ej" value="40" style="margin-top:4px;text-align:center;"></div>
         <div>😮‍💨 Descanso (seg)<input type="number" id="cfg-de" value="20" style="margin-top:4px;text-align:center;"></div>
         <div>🧊 Enfriam. (seg)<input type="number" id="cfg-en" value="60" style="margin-top:4px;text-align:center;"></div>
-        <div style="grid-column:span 2;">🔁 Rondas / Series (Ej + Desc)<input type="number" id="cfg-rondas" value="4" min="1" style="margin-top:4px;text-align:center;"></div>
+        <div class="timer-round-setting">🔁 Rondas / Series (Ej + Desc)<input type="number" id="cfg-rondas" value="4" min="1" style="margin-top:4px;text-align:center;"></div>
       </div>
-      <div class="grid-3" style="margin-bottom:10px;">
+      <div class="grid-3" style="margin:12px 0 10px;">
         <button onclick="lanzarConPrep('🔥 EJERCICIO','cfg-ej','#34d399','Ejercicio')" class="btn btn-dark" style="padding:10px;font-size:12px;">Prep + Ejerc.</button>
         <button onclick="lanzarFase('😮‍💨 DESCANSO','cfg-de','#fbbf24','Descanso')" class="btn btn-dark" style="padding:10px;font-size:12px;">Solo Desc.</button>
         <button onclick="lanzarFase('🧊 ENFRIAMIENTO','cfg-en','#60a5fa','Enfriamiento')" class="btn btn-dark" style="padding:10px;font-size:12px;">Solo Enfr.</button>
       </div>
-      <button onclick="iniciarCircuito()" class="btn" style="margin-bottom:10px;">▶ Circuito Completo</button>
+      <button onclick="iniciarCircuito()" class="btn" style="margin-bottom:10px;background:#d9e52b;color:#080808;">▶ Circuito Completo</button>
       <div class="grid-2" style="margin-bottom:0;">
         <button onclick="pausarReanudar()" id="btn-pausa" class="btn btn-amber" style="padding:11px;">Pausar</button>
         <button onclick="resetCircuito()" class="btn btn-dark" style="padding:11px;">Reset</button>
       </div>`;
-
     function pintarPresets() {
       document.getElementById('sel-preset').innerHTML = '<option value="">-- Elegir preset o editar abajo --</option>' +
         presets.map((p, i) => `<option value="${i}">${p.nombre}</option>`).join('');
@@ -621,14 +741,36 @@
       pintarPresets();
     }
 
-    let ti = null, sl = 0, cola = [], fase = null, pausado = false;
+    let ti = null, sl = 0, cola = [], fase = null, pausado = false, finFaseMs = 0, ultimoSegMostrado = -1;
+
     function timbre(tipo='cambio') {
-      if (navigator.vibrate) navigator.vibrate(tipo === 'fin' ? [250, 100, 250] : 140);
-      const a = tipo === 'tick' ? sndTick : (tipo === 'fin' ? sndFin : sndCambio);
-      a.volume = 1.0; a.currentTime = 0; a.play().catch(() => {});
+      if (navigator.vibrate) navigator.vibrate(tipo === 'fin' ? [200, 80, 200] : 90);
+      if (tipo === 'tick') pitidoInstantaneo(600, 110);
+      else if (tipo === 'fin') { pitidoInstantaneo(880, 180); setTimeout(() => pitidoInstantaneo(1174, 300), 190); }
+      else pitidoInstantaneo(880, 220);
     }
 
-    function upd() { document.getElementById('t-disp').innerText = String(Math.floor(sl/60)).padStart(2,'0')+':'+String(sl%60).padStart(2,'0'); }
+    function upd() {
+      const s = Math.max(0, sl);
+      document.getElementById('t-disp').innerText = String(Math.floor(s/60)).padStart(2,'0')+':'+String(s%60).padStart(2,'0');
+      const ej = Number(document.getElementById('cfg-ej')?.value) || 0;
+      const next = document.getElementById('t-next');
+      if (next) next.innerText = String(Math.floor(ej/60)).padStart(2,'0')+':'+String(ej%60).padStart(2,'0');
+      const ring = document.getElementById('t-ring');
+      if (ring) {
+        const pct = fase && fase.s ? Math.max(0, Math.min(1, 1 - s / fase.s)) : 0;
+        ring.style.background = `conic-gradient(#eff43b ${pct*360}deg,#333 ${pct*360}deg 360deg)`;
+      }
+      const match = fase && fase.n.match(/Ronda (\d+)\/(\d+)/);
+      const rounds = document.getElementById('t-rondas');
+      if (rounds) rounds.innerText = match ? Math.max(0, Number(match[2])-Number(match[1])+1) : (fase ? 0 : (document.getElementById('cfg-rondas')?.value || 4));
+      const cycles = document.getElementById('t-ciclos');
+      if (cycles) {
+        const enCurso = fase && /EJERCICIO/.test(fase.n) ? 1 : 0;
+        const pendientes = cola.filter(x => /EJERCICIO/.test(x.n)).length;
+        cycles.innerText = enCurso + pendientes;
+      }
+    }
 
     function lanzarFase(n, id, col, vozTxt) {
       desbloquearAudio();
@@ -668,35 +810,56 @@
         document.getElementById('t-fase').innerText='✅ COMPLETADO';
         document.getElementById('t-fase').style.color='#34d399';
         timbre('fin');
-        hablar('Entrenamiento completado');
+        hablar('Completado');
         liberarPantalla();
         return;
       }
       activarPantalla();
-      fase=cola.shift(); sl=fase.s; pausado=false;
-      document.getElementById('btn-pausa').innerText='Pausar';
-      const l=document.getElementById('t-fase'); l.innerText=fase.n; l.style.color=fase.col;
+      fase = cola.shift();
+      sl = fase.s;
+      ultimoSegMostrado = sl;
+      finFaseMs = Date.now() + sl * 1000;
+      pausado = false;
+      document.getElementById('btn-pausa').innerText = 'Pausar';
+      const l = document.getElementById('t-fase');
+      l.innerText = fase.n;
+      l.style.color = fase.col;
       upd();
       timbre('cambio');
       if (fase.voz) hablar(fase.voz);
-      ti=setInterval(()=>{
-        if(pausado)return;
-        sl--; upd();
-        if(sl<=3&&sl>0){ timbre('tick'); }
-        if(sl<=0){ clearInterval(ti); sigFase(); }
-      },1000);
+
+      // Comprobación cada 150ms basada en reloj real del sistema (cero retrasos)
+      ti = setInterval(() => {
+        if (pausado) return;
+        const restante = Math.ceil((finFaseMs - Date.now()) / 1000);
+        if (restante !== ultimoSegMostrado) {
+          ultimoSegMostrado = restante;
+          sl = Math.max(0, restante);
+          upd();
+          if (sl <= 3 && sl > 0) timbre('tick');
+          if (sl <= 0) {
+            clearInterval(ti);
+            sigFase();
+          }
+        }
+      }, 150);
     }
 
     function pausarReanudar() {
-      if(!fase)return;
+      if(!fase) return;
       desbloquearAudio();
-      pausado=!pausado;
-      document.getElementById('btn-pausa').innerText=pausado?'Reanudar':'Pausar';
-      if(pausado) liberarPantalla(); else activarPantalla();
+      pausado = !pausado;
+      document.getElementById('btn-pausa').innerText = pausado ? 'Reanudar' : 'Pausar';
+      if (pausado) {
+        liberarPantalla();
+      } else {
+        finFaseMs = Date.now() + sl * 1000;
+        activarPantalla();
+      }
     }
 
     function resetCircuito() {
-      clearInterval(ti); cola=[]; fase=null; sl=0; upd();
+      clearInterval(ti); cola=[]; fase=null; sl=0; ultimoSegMostrado=-1; upd();
       document.getElementById('t-fase').innerText='LISTO';
       document.getElementById('t-fase').style.color='#60a5fa';
       liberarPantalla();
