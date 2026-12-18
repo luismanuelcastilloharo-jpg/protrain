@@ -91,7 +91,6 @@
   </div>
 
   <script>
-    // --- 1. CONFIGURACIÓN FIREBASE ---
     const firebaseConfig = {
       projectId: "protrain-ba65c",
       appId: "1:474889359850:web:838a3a301881bc52ee6293"
@@ -100,14 +99,12 @@
     const firestore = firebase.firestore();
     const docRef = firestore.collection('protrain_app').doc('datos_maestros');
 
-    // Paleta de colores distintivos para cada alumno
     const PALETA = ['#38bdf8', '#f472b6', '#fbbf24', '#a78bfa', '#34d399', '#fb923c', '#f87171', '#2dd4bf'];
     function colorAlumno(u, idx) {
       if (u && u.col) return u.col;
       return PALETA[(idx >= 0 ? idx : (u ? u.id : 0)) % PALETA.length];
     }
 
-    // --- 2. DATOS BASE Y SINCRONIZACIÓN ---
     const HOY = new Date().toISOString().slice(0, 10);
     const BASE = {
       u: [
@@ -117,9 +114,12 @@
         { id: 4, n: 'Alumna Cadera', r: 'user', p: '3333', o: 'Movilidad, Fuerza & Control Focus', col: '#f472b6' }
       ],
       s: [
-        { id: 1, uid: 2, f: HOY, t: 'Calistenia Fuerza', e: '1. Muscle-up 4x5\n2. Front Lever 3x8s', ok: false, rpe: '', dol: '0', com: '' },
-        { id: 2, uid: 3, f: HOY, t: 'Rodaje Ibiza', e: '1. Movilidad 10m\n2. Rodaje 12km suave', ok: false, rpe: '', dol: '0', com: '' },
-        { id: 3, uid: 4, f: HOY, t: 'Fuerza y Cadera', e: '1. Puente glúteo 3x20s\n2. Movilidad sin impacto', ok: false, rpe: '', dol: '0', com: '' }
+        { id: 1, uid: 2, f: HOY, t: 'Calistenia Fuerza', e: '1. Muscle-up 4x5
+2. Front Lever 3x8s', ok: false, rpe: '', dol: '0', com: '' },
+        { id: 2, uid: 3, f: HOY, t: 'Rodaje Ibiza', e: '1. Movilidad 10m
+2. Rodaje 12km suave', ok: false, rpe: '', dol: '0', com: '' },
+        { id: 3, uid: 4, f: HOY, t: 'Fuerza y Cadera', e: '1. Puente glúteo 3x20s
+2. Movilidad sin impacto', ok: false, rpe: '', dol: '0', com: '' }
       ],
       prs: [
         { id: 1, uid: 2, cat: 'Dominadas estrictas', val: '15 reps / +20kg', f: HOY },
@@ -128,9 +128,15 @@
         { id: 4, uid: 4, cat: 'Puente glúteo isométrico', val: '45 seg sin fatiga', f: HOY }
       ],
       plantillas: [
-        { t: 'Calistenia: Fuerza e Isométricos', e: '1. Muscle-up en barra: 4x5\n2. Front Lever Hold: 3x8s (Descanso 2m)\n3. Fondos en paralelas: 4x8' },
-        { t: 'Media Maratón Ibiza: Rodaje', e: '1. Movilidad articular: 10 min\n2. Rodaje continuo: 12 km ritmo controlado\n3. Core: 3x45s' },
-        { t: 'Cadera: Fuerza y Movilidad', e: '1. Puente glúteo isométrico: 3x20s\n2. Sentadilla parcial controlada: 3x10\n3. Movilidad sin impacto: 10 min' }
+        { t: 'Calistenia: Fuerza e Isométricos', e: '1. Muscle-up en barra: 4x5
+2. Front Lever Hold: 3x8s (Descanso 2m)
+3. Fondos en paralelas: 4x8' },
+        { t: 'Media Maratón Ibiza: Rodaje', e: '1. Movilidad articular: 10 min
+2. Rodaje continuo: 12 km ritmo controlado
+3. Core: 3x45s' },
+        { t: 'Cadera: Fuerza y Movilidad', e: '1. Puente glúteo isométrico: 3x20s
+2. Sentadilla parcial controlada: 3x10
+3. Movilidad sin impacto: 10 min' }
       ],
       online: {}
     };
@@ -154,15 +160,12 @@
       });
     }
 
-    // Latido de presencia en línea (cada 25 segundos)
     function enviarLatido() {
       if (!yo) return;
       if (!db.online) db.online = {};
       db.online[yo.id] = Date.now();
       localStorage.setItem('pt_v3', JSON.stringify(db));
-      docRef.update({ ['online.' + yo.id]: Date.now() }).catch(() => {
-        docRef.set(db).catch(() => {});
-      });
+      docRef.update({ ['online.' + yo.id]: Date.now() }).catch(() => { docRef.set(db).catch(() => {}); });
     }
 
     function estadoConexion(uid) {
@@ -177,7 +180,6 @@
       return { activo: false, texto: 'Desconectado' };
     }
 
-    // Escucha cambios en tiempo real desde Firebase
     docRef.onSnapshot(snap => {
       const st = document.getElementById('cloud-status');
       if (snap.exists) {
@@ -196,16 +198,13 @@
         }
         if (st) { st.innerText = '☁️ Conectado en tiempo real'; st.style.color = '#34d399'; }
       } else {
-        docRef.set(db).then(() => {
-          if (st) { st.innerText = '☁️ Base de datos inicializada'; st.style.color = '#34d399'; }
-        });
+        docRef.set(db).then(() => { if (st) { st.innerText = '☁️ Base de datos inicializada'; st.style.color = '#34d399'; } });
       }
     }, () => {
       const st = document.getElementById('cloud-status');
       if (st) { st.innerText = 'Modo offline (datos locales)'; st.style.color = '#fbbf24'; }
     });
 
-    // --- 3. ACCESO Y NAVEGACIÓN ---
     document.getElementById('pin-input').addEventListener('keyup', e => { if (e.key === 'Enter') entrar(); });
 
     function entrar() {
@@ -219,13 +218,8 @@
       document.getElementById('subtitulo').innerText = yo.o;
       document.getElementById('f-fecha').value = calDiaSel;
       document.getElementById('btn-mi-pin').style.display = yo.r === 'admin' ? 'inline-block' : 'none';
-      if (yo.r === 'admin') {
-        document.getElementById('b-alumnos').classList.remove('hidden');
-        ver('alumnos');
-      } else {
-        document.getElementById('b-alumnos').classList.add('hidden');
-        ver('agenda');
-      }
+      if (yo.r === 'admin') { document.getElementById('b-alumnos').classList.remove('hidden'); ver('alumnos'); }
+      else { document.getElementById('b-alumnos').classList.add('hidden'); ver('agenda'); }
       enviarLatido();
       clearInterval(heartbeatTimer);
       heartbeatTimer = setInterval(enviarLatido, 25000);
@@ -256,12 +250,9 @@
     function cambiarMiPin() {
       const n = prompt('Nuevo PIN de 4 dígitos:', yo.p);
       if (!n || n.trim().length !== 4) return alert('Debe tener 4 dígitos.');
-      yo.p = n.trim();
-      save();
-      alert('PIN cambiado a ' + yo.p);
+      yo.p = n.trim(); save(); alert('PIN cambiado a ' + yo.p);
     }
 
-    // --- 4. ALUMNOS, PLANTILLAS Y CALENDARIO POR COLORES ---
     function formatearTexto(txt) {
       const esc = (txt || '').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
       return esc.replace(/(https?:\/\/[^\s]+)/g, '<a href="$1" target="_blank" style="color:#60a5fa;text-decoration:underline;font-weight:bold;">▶ Ver Vídeo Técnico</a>');
@@ -297,7 +288,6 @@
       document.getElementById('sel-plantilla').innerHTML = '<option value="">-- Cargar rutina guardada --</option>' +
         (db.plantillas || []).map((p, i) => `<option value="${i}">${p.t}</option>`).join('');
 
-      // Sesiones visibles (con filtro por alumno si es entrenador)
       let sesVis = yo.r === 'admin' ? db.s : db.s.filter(x => x.uid === yo.id);
       if (yo.r === 'admin' && filtroAlumnoAgenda !== 'todos') {
         sesVis = sesVis.filter(x => x.uid === Number(filtroAlumnoAgenda));
@@ -322,7 +312,6 @@
         const delDia = sesVis.filter(s => s.f === iso);
         const sel = iso === calDiaSel;
 
-        // Puntos de colores por alumno en cada día del calendario
         let puntosHtml = '<div style="height:9px;"></div>';
         if (delDia.length) {
           if (yo.r === 'admin') {
@@ -341,7 +330,6 @@
         return `<div onclick="selDia('${iso}')" style="text-align:center;padding:8px 2px;border-radius:10px;cursor:pointer;background:${sel?'#2563eb':'#0f172a'};border:1px solid ${sel?'#60a5fa':'#1e293b'};font-size:13px;">${d.getDate()}${puntosHtml}</div>`;
       }).join('');
 
-      // Barra de leyenda y filtro rápido por color para el entrenador
       const leyendaHtml = yo.r === 'admin' ? `
         <div style="display:flex;gap:6px;overflow-x:auto;padding-bottom:8px;margin-bottom:8px;">
           <button onclick="filtroAlumnoAgenda='todos';pintar()" class="chip-filtro ${filtroAlumnoAgenda==='todos'?'activo':''}">Todos</button>
@@ -431,9 +419,7 @@
       const t = document.getElementById('f-titulo').value.trim();
       const e = document.getElementById('f-ejercicios').value.trim();
       if (!t || !e) return alert('Escribe primero el título y los ejercicios.');
-      db.plantillas.push({ t, e });
-      save(); pintar();
-      alert('Plantilla guardada en la nube.');
+      db.plantillas.push({ t, e }); save(); pintar(); alert('Plantilla guardada en la nube.');
     }
     function guardarEntreno() {
       const uid = Number(document.getElementById('sel-alumno').value);
@@ -442,25 +428,17 @@
       const e = document.getElementById('f-ejercicios').value;
       if (!t || !e) return alert('Rellena título y ejercicios');
       db.s.unshift({ id: Date.now(), uid, f, t, e, ok: false, rpe: '', dol: '0', com: '' });
-      save();
-      document.getElementById('f-titulo').value = '';
-      document.getElementById('f-ejercicios').value = '';
-      calDiaSel = f;
-      pintar();
+      save(); document.getElementById('f-titulo').value = ''; document.getElementById('f-ejercicios').value = ''; calDiaSel = f; pintar();
     }
     function fin(id) {
       const s = db.s.find(x => x.id === id);
-      s.ok = true;
-      s.rpe = document.getElementById('r-'+id).value;
-      s.dol = document.getElementById('d-'+id).value;
-      s.com = document.getElementById('c-'+id).value;
+      s.ok = true; s.rpe = document.getElementById('r-'+id).value; s.dol = document.getElementById('d-'+id).value; s.com = document.getElementById('c-'+id).value;
       save(); pintar();
     }
     function borrarEntreno(id) {
       if (confirm('¿Borrar entreno?')) { db.s = db.s.filter(x => x.id !== id); save(); pintar(); }
     }
 
-    // --- 5. TABLÓN DE RÉCORDS ---
     function pintarRecords() {
       const cl = db.u.filter(x => x.r === 'user');
       const selHtml = yo.r === 'admin'
@@ -513,7 +491,7 @@
       if (confirm('¿Borrar esta marca?')) { db.prs = db.prs.filter(x => x.id !== id); save(); pintarRecords(); }
     }
 
-    // --- 6. CRONÓMETRO FOCUS CON AUDIO DESBLOQUEADO EN MÓVIL Y VOZ ---
+    // --- 6. CRONÓMETRO CON AUDIO WAV REAL (FUNCIONA EN IPHONE Y ANDROID SIN BLOQUEOS) ---
     let wakeLock = null;
     async function activarPantalla() {
       try { if ('wakeLock' in navigator && !wakeLock) wakeLock = await navigator.wakeLock.request('screen'); } catch (e) {}
@@ -522,16 +500,37 @@
       try { if (wakeLock) { wakeLock.release(); wakeLock = null; } } catch (e) {}
     }
 
-    let audioCtx = null, vozActiva = true;
+    // Genera un archivo WAV real en memoria para que el móvil lo trate como música/multimedia
+    function crearWavBeep(freq, durSec) {
+      const sr = 22050, samples = Math.floor(sr * durSec), buf = new ArrayBuffer(44 + samples * 2), v = new DataView(buf);
+      const wStr = (o, s) => { for (let i = 0; i < s.length; i++) v.setUint8(o + i, s.charCodeAt(i)); };
+      wStr(0, 'RIFF'); v.setUint32(4, 36 + samples * 2, true); wStr(8, 'WAVE'); wStr(12, 'fmt ');
+      v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+      v.setUint32(24, sr, true); v.setUint32(28, sr * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true);
+      wStr(36, 'data'); v.setUint32(40, samples * 2, true);
+      for (let i = 0; i < samples; i++) {
+        const t = i / sr, env = Math.min(1, (durSec - t) * 15);
+        const s = Math.sin(2 * Math.PI * freq * t) * 0.85 * env;
+        v.setInt16(44 + i * 2, s * 32767, true);
+      }
+      const bytes = new Uint8Array(buf);
+      let bin = '';
+      for (let i = 0; i < bytes.byteLength; i++) bin += String.fromCharCode(bytes[i]);
+      return 'data:audio/wav;base64,' + btoa(bin);
+    }
+
+    const sndTick = new Audio(crearWavBeep(580, 0.16));
+    const sndCambio = new Audio(crearWavBeep(880, 0.35));
+    const sndFin = new Audio(crearWavBeep(1046, 0.65));
+    let audioListo = false, vozActiva = true;
+
     function desbloquearAudio() {
-      try {
-        if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-        if (audioCtx.state === 'suspended') audioCtx.resume();
-        const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-        g.gain.setValueAtTime(0.001, audioCtx.currentTime);
-        o.connect(g); g.connect(audioCtx.destination);
-        o.start(); o.stop(audioCtx.currentTime + 0.05);
-      } catch (e) {}
+      if (audioListo) return;
+      [sndTick, sndCambio, sndFin].forEach(a => {
+        a.volume = 0.01;
+        a.play().then(() => { a.pause(); a.currentTime = 0; a.volume = 1.0; }).catch(() => {});
+      });
+      audioListo = true;
     }
 
     function hablar(texto) {
@@ -539,8 +538,7 @@
       try {
         window.speechSynthesis.cancel();
         const u = new SpeechSynthesisUtterance(texto);
-        u.lang = 'es-ES';
-        u.rate = 1.05;
+        u.lang = 'es-ES'; u.rate = 1.05;
         window.speechSynthesis.speak(u);
       } catch (e) {}
     }
@@ -553,6 +551,12 @@
       if (vozActiva) hablar('Voz activada');
     }
 
+    function probarSonido() {
+      desbloquearAudio();
+      sndCambio.volume = 1.0; sndCambio.currentTime = 0; sndCambio.play().catch(() => {});
+      hablar('Sonido comprobado');
+    }
+
     let presets = JSON.parse(localStorage.getItem('pt_presets')) || [
       { nombre: 'Calistenia Iso (5s prep / 12s ej / 120s desc / 60s enf)', prep: 5, ej: 12, de: 120, en: 60 },
       { nombre: 'HIIT / Running (10s prep / 40s ej / 20s desc / 180s enf)', prep: 10, ej: 40, de: 20, en: 180 },
@@ -560,11 +564,12 @@
     ];
 
     document.getElementById('v-timer').innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:6px;">
-        <span style="font-size:12px;color:#94a3b8;font-weight:bold;">TEMPORIZADOR FOCUS</span>
-        <div style="display:flex;gap:6px;">
-          <button id="btn-voz" onclick="toggleVoz()" class="btn" style="width:auto;padding:5px 10px;font-size:11px;background:#059669;">🎙️ Voz ON</button>
-          <button onclick="guardarPreset()" class="btn btn-dark" style="width:auto;padding:5px 10px;font-size:11px;">💾 Preset</button>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;gap:4px;">
+        <span style="font-size:12px;color:#94a3b8;font-weight:bold;">CRONÓMETRO</span>
+        <div style="display:flex;gap:4px;">
+          <button onclick="probarSonido()" class="btn btn-dark" style="width:auto;padding:5px 8px;font-size:11px;">🔊 Probar</button>
+          <button id="btn-voz" onclick="toggleVoz()" class="btn" style="width:auto;padding:5px 8px;font-size:11px;background:#059669;">🎙️ Voz ON</button>
+          <button onclick="guardarPreset()" class="btn btn-dark" style="width:auto;padding:5px 8px;font-size:11px;">💾</button>
         </div>
       </div>
       <select id="sel-preset" onchange="cargarPreset()" style="margin-bottom:12px;font-size:13px;"></select>
@@ -613,21 +618,10 @@
     }
 
     let ti = null, sl = 0, cola = [], fase = null, pausado = false;
-    function timbre(f=880, v=1) {
-      if (navigator.vibrate) navigator.vibrate(v > 1 ? [200, 80, 200] : 140);
-      for(let i=0;i<v;i++) setTimeout(()=>{
-        try{
-          if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
-          if (audioCtx.state === 'suspended') audioCtx.resume();
-          const o = audioCtx.createOscillator(), g = audioCtx.createGain();
-          o.type = 'square';
-          o.frequency.setValueAtTime(f, audioCtx.currentTime);
-          g.gain.setValueAtTime(0.35, audioCtx.currentTime);
-          g.gain.exponentialRampToValueAtTime(0.01, audioCtx.currentTime + 0.28);
-          o.connect(g); g.connect(audioCtx.destination);
-          o.start(); o.stop(audioCtx.currentTime + 0.28);
-        }catch(e){}
-      }, i*320);
+    function timbre(tipo='cambio') {
+      if (navigator.vibrate) navigator.vibrate(tipo === 'fin' ? [250, 100, 250] : 140);
+      const a = tipo === 'tick' ? sndTick : (tipo === 'fin' ? sndFin : sndCambio);
+      a.volume = 1.0; a.currentTime = 0; a.play().catch(() => {});
     }
 
     function upd() { document.getElementById('t-disp').innerText = String(Math.floor(sl/60)).padStart(2,'0')+':'+String(sl%60).padStart(2,'0'); }
@@ -669,7 +663,7 @@
       if(!cola.length){
         document.getElementById('t-fase').innerText='✅ COMPLETADO';
         document.getElementById('t-fase').style.color='#34d399';
-        timbre(1046,3);
+        timbre('fin');
         hablar('Entrenamiento completado');
         liberarPantalla();
         return;
@@ -679,13 +673,13 @@
       document.getElementById('btn-pausa').innerText='Pausar';
       const l=document.getElementById('t-fase'); l.innerText=fase.n; l.style.color=fase.col;
       upd();
-      timbre(660,1);
+      timbre('cambio');
       if (fase.voz) hablar(fase.voz);
       ti=setInterval(()=>{
         if(pausado)return;
         sl--; upd();
-        if(sl<=3&&sl>0){ timbre(520,1); }
-        if(sl<=0){ clearInterval(ti); timbre(880,2); sigFase(); }
+        if(sl<=3&&sl>0){ timbre('tick'); }
+        if(sl<=0){ clearInterval(ti); sigFase(); }
       },1000);
     }
 
