@@ -55,6 +55,27 @@
     .timer-settings { display:grid; grid-template-columns:1fr 1fr; gap:8px; text-align:left; font-size:11px; color:#b9c0c8; margin:12px 0 8px; }
     .timer-settings input { background:#171717; border-color:#444; }
     .timer-round-setting { grid-column:span 2; }
+    /* Tema claro: conserva la estructura y cambia únicamente la paleta. */
+    body.tema-claro { background:#f1f5f9; color:#0f172a; }
+    body.tema-claro .card { background:#ffffff; border-color:#cbd5e1; color:#0f172a; box-shadow:0 2px 8px rgba(15,23,42,.05); }
+    body.tema-claro input, body.tema-claro select, body.tema-claro textarea { background:#f8fafc; border-color:#cbd5e1; color:#0f172a; }
+    body.tema-claro nav { background:#ffffff; border-color:#cbd5e1; }
+    body.tema-claro nav button { color:#475569; }
+    body.tema-claro .btn-dark { background:#e2e8f0; color:#0f172a; }
+    body.tema-claro .chip-filtro { background:#f8fafc; color:#334155; border-color:#cbd5e1; }
+    body.tema-claro pre { background:#f1f5f9; color:#0f172a; }
+    body.tema-claro .timer-preset, body.tema-claro .timer-settings input { background:#f8fafc; color:#0f172a; border-color:#cbd5e1; }
+    /* Calendario en tema claro */
+    body.tema-claro #v-agenda .cal-dia { background:#f8fafc !important; border:1px solid #cbd5e1 !important; color:#1e293b; }
+    body.tema-claro #v-agenda .cal-dia.seleccionado { background:#2563eb !important; border-color:#1d4ed8 !important; color:#ffffff; }
+    body.tema-claro #v-agenda .cal-dias-semana { color:#64748b !important; }
+    body.tema-claro #v-agenda .cal-etiqueta { color:#475569 !important; }
+    body.tema-claro #v-records .record-valor { color:#0f172a !important; }
+    body.tema-claro #v-records .record-meta { color:#64748b !important; }
+    .cal-marca-mini { display:block; font-size:8px; line-height:1.15; font-weight:800; border-radius:4px; padding:2px 1px; margin-top:3px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+    .cal-marca-lista { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:8px 10px; border-radius:9px; margin:5px 0; font-size:12px; }
+    #aviso-entreno { position:fixed; top:14px; left:50%; transform:translateX(-50%); width:calc(100% - 28px); max-width:460px; z-index:200; background:#064e3b; color:#ecfdf5; border:1px solid #10b981; border-radius:14px; padding:14px 16px; box-shadow:0 12px 35px rgba(0,0,0,.28); display:none; }
+    #aviso-entreno strong { display:block; margin-bottom:4px; }
     @media (max-width:360px) { .timer-digits { letter-spacing:-5px; } .timer-stat strong {font-size:27px;} }
   </style>
   <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -80,10 +101,12 @@
         <div id="live-indicator" class="sync-badge">● Sincronizado en vivo</div>
       </div>
       <div style="display: flex; gap: 6px;">
+        <button id="btn-tema" onclick="cambiarTema()" class="btn btn-dark" style="width:auto;padding:8px 10px;font-size:12px;">☀️ Claro</button>
         <button id="btn-mi-pin" onclick="cambiarMiPin()" class="btn btn-dark" style="width: auto; padding: 8px 10px; font-size: 12px;">🔑 Mi PIN</button>
         <button onclick="salir()" class="btn btn-dark" style="width: auto; padding: 8px 12px; font-size: 12px;">Salir</button>
       </div>
     </div>
+    <div id="aviso-entreno" role="status" aria-live="polite"></div>
 
     <div id="v-alumnos" class="hidden">
       <div style="display: flex; justify-content: space-between; align-items: center; max-width: 480px; margin: 0 auto 12px;">
@@ -164,11 +187,13 @@
       x.u = Array.isArray(x.u) ? x.u : BASE.u;
       x.s = Array.isArray(x.s) ? x.s : [];
       x.prs = Array.isArray(x.prs) ? x.prs : [];
+      x.marcas = Array.isArray(x.marcas) ? x.marcas : [];
       x.plantillas = Array.isArray(x.plantillas) ? x.plantillas : [];
       x.online = (x.online && typeof x.online === 'object' && !Array.isArray(x.online)) ? x.online : {};
       x.u = x.u.map(v => ({ ...v, id: Number(v.id) }));
       x.s = x.s.map(v => ({ ...v, id: Number(v.id), uid: Number(v.uid) }));
       x.prs = x.prs.map(v => ({ ...v, id: Number(v.id), uid: Number(v.uid) }));
+      x.marcas = x.marcas.map(v => ({ ...v, id: Number(v.id), uid: Number(v.uid) }));
       x.plantillas = x.plantillas.map(v => ({ ...v }));
       Object.keys(x.online).forEach(k => { x.online[k] = Number(x.online[k]) || 0; });
       return x;
@@ -212,6 +237,9 @@
 
     let yo = null, calFecha = new Date(), calDiaSel = HOY, calModo = 'mes', filtroAlumnoAgenda = 'todos';
     let heartbeatTimer = null, docRef = null;
+    let snapshotInicialRecibido = false;
+    let completadosConocidos = new Set();
+    let avisoTimer = null;
 
     try {
       if (typeof firebase !== 'undefined') {
@@ -239,6 +267,19 @@
           if (snap.exists) {
             const nube = snap.data();
             if (nube && Array.isArray(nube.u)) {
+              // Detecta únicamente nuevas finalizaciones posteriores a la carga inicial.
+              const listaNube = Array.isArray(nube.s) ? nube.s : [];
+              if (snapshotInicialRecibido && yo && yo.r === 'admin' && !document.getElementById('app-screen').classList.contains('hidden')) {
+                listaNube.forEach(entreno => {
+                  const id = String(entreno.id);
+                  if (entreno.ok && !completadosConocidos.has(id)) {
+                    const alumno = (nube.u || []).find(a => Number(a.id) === Number(entreno.uid));
+                    mostrarAvisoEntreno(alumno ? alumno.n : 'Un alumno', entreno.t || 'Entrenamiento');
+                  }
+                });
+              }
+              completadosConocidos = new Set(listaNube.filter(x => x.ok).map(x => String(x.id)));
+              snapshotInicialRecibido = true;
               const antes = JSON.stringify(nube);
               db = integrarBase(nube);
               const cambioImportacion = JSON.stringify(db) !== antes;
@@ -264,6 +305,27 @@
     } catch (e) {
       const st = document.getElementById('cloud-status');
       if (st) { st.innerText = 'Modo local activo'; st.style.color = '#fbbf24'; }
+    }
+
+    function aplicarTema() {
+      const modo = yo ? (localStorage.getItem('pt_tema_' + yo.id) || 'oscuro') : 'oscuro';
+      document.body.classList.toggle('tema-claro', modo === 'claro');
+      const b = document.getElementById('btn-tema');
+      if (b) b.textContent = modo === 'claro' ? '🌙 Oscuro' : '☀️ Claro';
+    }
+    function cambiarTema() {
+      if (!yo) return;
+      const actual = localStorage.getItem('pt_tema_' + yo.id) || 'oscuro';
+      localStorage.setItem('pt_tema_' + yo.id, actual === 'oscuro' ? 'claro' : 'oscuro');
+      aplicarTema();
+    }
+    function mostrarAvisoEntreno(alumno, titulo) {
+      const el = document.getElementById('aviso-entreno');
+      if (!el) return;
+      el.innerHTML = `<strong>✅ Entrenamiento completado</strong>${alumno} ha terminado: ${titulo}`;
+      el.style.display = 'block';
+      clearTimeout(avisoTimer);
+      avisoTimer = setTimeout(() => { el.style.display = 'none'; }, 9000);
     }
 
     function save() {
@@ -311,6 +373,7 @@
       document.getElementById('app-screen').classList.remove('hidden');
       document.getElementById('saludo').innerText = 'Hola, ' + yo.n;
       document.getElementById('subtitulo').innerText = yo.o;
+      aplicarTema();
       document.getElementById('f-fecha').value = calDiaSel;
       document.getElementById('btn-mi-pin').style.display = yo.r === 'admin' ? 'inline-block' : 'none';
       if (yo.r === 'admin') { document.getElementById('b-alumnos').classList.remove('hidden'); ver('alumnos'); }
@@ -405,6 +468,7 @@
         if (!d) return '<div></div>';
         const iso = d.getFullYear() + '-' + String(d.getMonth()+1).padStart(2,'0') + '-' + String(d.getDate()).padStart(2,'0');
         const delDia = sesVis.filter(s => s.f === iso);
+        const marcasDia = (db.marcas || []).filter(v => v.f === iso && (yo.r === 'admin' ? (filtroAlumnoAgenda === 'todos' || Number(v.uid) === Number(filtroAlumnoAgenda)) : Number(v.uid) === Number(yo.id)));
         const sel = iso === calDiaSel;
 
         let puntosHtml = '<div style="height:9px;"></div>';
@@ -422,7 +486,8 @@
           }
         }
 
-        return `<div onclick="selDia('${iso}')" style="text-align:center;padding:8px 2px;border-radius:10px;cursor:pointer;background:${sel?'#2563eb':'#0f172a'};border:1px solid ${sel?'#60a5fa':'#1e293b'};font-size:13px;">${d.getDate()}${puntosHtml}</div>`;
+        const marcasMini = marcasDia.slice(0,2).map(v => `<span class="cal-marca-mini" style="background:${v.col||'#2563eb'};color:#fff;">${String(v.t||'').replace(/</g,'&lt;')}</span>`).join('');
+        return `<div class="cal-dia ${sel?'seleccionado':''}" onclick="selDia('${iso}')" style="text-align:center;padding:7px 2px;border-radius:10px;cursor:pointer;font-size:13px;min-height:49px;">${d.getDate()}${puntosHtml}${marcasMini}</div>`;
       }).join('');
 
       const leyendaHtml = yo.r === 'admin' ? `
@@ -450,10 +515,24 @@
             <button onclick="calModo='mes';pintar()" class="btn ${calModo==='mes'?'':'btn-dark'}" style="padding:7px;font-size:12px;">Mes</button>
             <button onclick="calModo='semana';pintar()" class="btn ${calModo==='semana'?'':'btn-dark'}" style="padding:7px;font-size:12px;">Semana</button>
           </div>
-          <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:11px;color:#94a3b8;margin-bottom:6px;"><div>L</div><div>M</div><div>X</div><div>J</div><div>V</div><div>S</div><div>D</div></div>
+          <div class="cal-dias-semana" style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;text-align:center;font-size:11px;color:#94a3b8;margin-bottom:6px;"><div>L</div><div>M</div><div>X</div><div>J</div><div>V</div><div>S</div><div>D</div></div>
           <div style="display:grid;grid-template-columns:repeat(7,1fr);gap:4px;">${celdas}</div>
         </div>
-        <div style="max-width:480px;margin:0 auto 10px;font-size:12px;color:#94a3b8;font-weight:bold;">ENTRENOS DEL ${calDiaSel}</div>
+        ${yo.r==='admin' ? `<div class="card" style="margin-top:0;">
+          <div style="font-size:12px;font-weight:bold;color:#60a5fa;margin-bottom:8px;">📌 MARCAR ACTIVIDAD · ${calDiaSel}</div>
+          <div class="grid-2">
+            <select id="marca-uid">${cl.map(c=>`<option value="${c.id}">${c.n}</option>`).join('')}</select>
+            <input id="marca-titulo" placeholder="Actividad (ej. Running)" maxlength="24">
+          </div>
+          <div class="grid-2" style="align-items:center;">
+            <select id="marca-color">
+              <option value="#2563eb">🔵 Azul</option><option value="#16a34a">🟢 Verde</option><option value="#dc2626">🔴 Rojo</option><option value="#d97706">🟠 Naranja</option><option value="#9333ea">🟣 Morado</option><option value="#db2777">🌸 Rosa</option>
+            </select>
+            <button onclick="guardarMarcaDia()" class="btn btn-green" style="padding:10px;font-size:13px;">+ Marcar día</button>
+          </div>
+          ${(db.marcas||[]).filter(v=>v.f===calDiaSel && (filtroAlumnoAgenda==='todos'||Number(v.uid)===Number(filtroAlumnoAgenda))).map(v=>{const al=cl.find(c=>Number(c.id)===Number(v.uid));return `<div class="cal-marca-lista" style="background:${v.col||'#2563eb'}18;border-left:4px solid ${v.col||'#2563eb'};"><span><strong style="color:${v.col||'#2563eb'};">${v.t}</strong> · ${al?al.n:'Alumno'}</span><button onclick="borrarMarcaDia(${v.id})" style="background:none;border:0;color:#ef4444;font-size:16px;cursor:pointer;">✕</button></div>`;}).join('')}
+        </div>` : `<div class="card" style="margin-top:0;"><div style="font-size:12px;font-weight:bold;margin-bottom:8px;color:#60a5fa;">ACTIVIDADES PROGRAMADAS</div>${(db.marcas||[]).filter(v=>v.f===calDiaSel&&Number(v.uid)===Number(yo.id)).map(v=>`<div class="cal-marca-lista" style="background:${v.col||'#2563eb'}18;border-left:4px solid ${v.col||'#2563eb'};"><strong style="color:${v.col||'#2563eb'};">${v.t}</strong><span>${calDiaSel}</span></div>`).join('') || '<span style="font-size:12px;color:#94a3b8;">No hay actividades marcadas para este día.</span>'}</div>`}
+        <div class="cal-etiqueta" style="max-width:480px;margin:0 auto 10px;font-size:12px;color:#94a3b8;font-weight:bold;">ENTRENOS DEL ${calDiaSel}</div>
         ${sesDia.map(s => {
           const idxAl = cl.findIndex(u => u.id === s.uid);
           const al = cl[idxAl];
@@ -486,6 +565,21 @@
     }
 
     function selDia(iso) { calDiaSel = iso; document.getElementById('f-fecha').value = iso; pintar(); }
+    function guardarMarcaDia() {
+      if (!yo || yo.r !== 'admin') return;
+      const uid = Number(document.getElementById('marca-uid').value);
+      const t = document.getElementById('marca-titulo').value.trim();
+      const col = document.getElementById('marca-color').value;
+      if (!t) return alert('Escribe la actividad que quieres marcar.');
+      db.marcas = db.marcas || [];
+      db.marcas.push({ id: Date.now(), uid, f: calDiaSel, t, col });
+      save(); pintar();
+    }
+    function borrarMarcaDia(id) {
+      if (!yo || yo.r !== 'admin') return;
+      db.marcas = (db.marcas || []).filter(v => Number(v.id) !== Number(id));
+      save(); pintar();
+    }
     function moverCal(dir) {
       if (calModo==='mes') calFecha.setMonth(calFecha.getMonth()+dir);
       else { const d = new Date(calDiaSel+'T12:00:00'); d.setDate(d.getDate()+dir*7); calDiaSel = d.toISOString().slice(0,10); calFecha = d; }
@@ -531,7 +625,8 @@
     }
     function fin(id) {
       const s = db.s.find(x => x.id === id);
-      s.ok = true; s.rpe = document.getElementById('r-'+id).value; s.dol = document.getElementById('d-'+id).value; s.com = document.getElementById('c-'+id).value;
+      s.ok = true; s.completadoEn = Date.now(); s.completadoPor = yo ? yo.id : null;
+      s.rpe = document.getElementById('r-'+id).value; s.dol = document.getElementById('d-'+id).value; s.com = document.getElementById('c-'+id).value;
       save(); pintar();
     }
     function borrarEntreno(id) {
@@ -560,8 +655,8 @@
         ${lista.map(p => `
           <div class="card" style="display:flex;justify-content:space-between;align-items:center;border-left:4px solid #fbbf24;">
             <div>
-              <div style="font-size:12px;color:#94a3b8;">${p.cat} • <span style="font-size:11px;">${p.f}</span></div>
-              <div style="font-size:18px;font-weight:bold;color:#fff;margin-top:2px;">${p.val}</div>
+              <div class="record-meta" style="font-size:12px;color:#94a3b8;">${p.cat} • <span style="font-size:11px;">${p.f}</span></div>
+              <div class="record-valor" style="font-size:18px;font-weight:bold;color:#fff;margin-top:2px;">${p.val}</div>
             </div>
             <div style="display:flex;gap:6px;">
               <button onclick="editRecord(${p.id})" class="btn btn-dark" style="width:auto;padding:6px 10px;font-size:11px;">✏️</button>
@@ -599,180 +694,63 @@
       try { if (wakeLock) { wakeLock.release(); wakeLock = null; } } catch (e) {}
     }
 
-    // Audio global: una sola instancia de AudioContext durante toda la sesión.
-    let audioCtx = null;
-    let vozActiva = true;
-    let audioDesbloqueado = false;
-    let vozDesbloqueada = false;
-    let vozEspanola = null;
-    let utteranceActiva = null;
-    let colaVoz = [];
-    let vozTimeoutId = null;
-    let generacionVoz = 0;
+    let audioCtx = null, vozActiva = true, vozLista = false;
 
     function getAudioCtx() {
       if (!audioCtx) {
         const AC = window.AudioContext || window.webkitAudioContext;
-        if (AC) {
-          try { audioCtx = new AC(); } catch (e) { audioCtx = null; }
-        }
+        if (AC) audioCtx = new AC();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
       }
       return audioCtx;
     }
 
-    function actualizarVozEspanola() {
-      if (!('speechSynthesis' in window)) return;
+    // Pitido ultrarrápido sin latencia de carga
+    function pitidoInstantaneo(freq, durMs) {
       try {
-        const voces = window.speechSynthesis.getVoices();
-        vozEspanola = voces.find(v => /^es-es$/i.test(v.lang)) ||
-          voces.find(v => /^es(?:-|$)/i.test(v.lang)) || null;
-      } catch (e) { vozEspanola = null; }
+        const ctx = getAudioCtx();
+        if (!ctx) return;
+        const now = ctx.currentTime;
+        const osc = ctx.createOscillator();
+        const gain = ctx.createGain();
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(0.85, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + durMs / 1000);
+        osc.connect(gain);
+        gain.connect(ctx.destination);
+        osc.start(now);
+        osc.stop(now + durMs / 1000 + 0.02);
+      } catch (e) {}
     }
 
-    if ('speechSynthesis' in window) {
-      actualizarVozEspanola();
-      window.speechSynthesis.addEventListener?.('voiceschanged', actualizarVozEspanola);
-    }
-
-    // Se llama sincrónicamente desde el onclick de los botones de inicio.
-    // Solo crea/desbloquea el contexto una vez, o lo reanuda si Safari lo suspende.
     function desbloquearAudio() {
-      const ctx = getAudioCtx();
-      const estabaSuspendido = !!ctx && ctx.state === 'suspended';
-      if (ctx && (estabaSuspendido || !audioDesbloqueado)) {
+      getAudioCtx();
+      if (!vozLista && 'speechSynthesis' in window) {
         try {
-          const reanudacion = estabaSuspendido ? ctx.resume() : Promise.resolve();
-          if (!audioDesbloqueado || estabaSuspendido) {
-            const osc = ctx.createOscillator();
-            const gain = ctx.createGain();
-            gain.gain.value = 0.0001;
-            osc.frequency.value = 440;
-            osc.connect(gain);
-            gain.connect(ctx.destination);
-            const ahora = ctx.currentTime;
-            osc.start(ahora);
-            osc.stop(ahora + 0.015);
-            osc.onended = () => { try { osc.disconnect(); gain.disconnect(); } catch (e) {} };
-            audioDesbloqueado = true;
-          }
-          if (reanudacion && typeof reanudacion.catch === 'function') reanudacion.catch(() => {});
+          const u = new SpeechSynthesisUtterance(' ');
+          u.volume = 0;
+          window.speechSynthesis.speak(u);
+          vozLista = true;
         } catch (e) {}
-      }
-
-      if (!vozDesbloqueada && 'speechSynthesis' in window) {
-        try {
-          const synth = window.speechSynthesis;
-          if (!synth.speaking && !synth.pending) {
-            const desbloqueo = new SpeechSynthesisUtterance('');
-            desbloqueo.volume = 0;
-            desbloqueo.lang = 'es-ES';
-            synth.speak(desbloqueo);
-            vozDesbloqueada = true;
-          }
-        } catch (e) {}
-      }
-    }
-
-    function procesarColaVoz() {
-      if (!vozActiva || !('speechSynthesis' in window) || utteranceActiva || !colaVoz.length) return;
-      const texto = colaVoz.shift();
-      const miGeneracion = generacionVoz;
-      try {
-        const u = new SpeechSynthesisUtterance(texto);
-        u.lang = 'es-ES';
-        u.rate = 1.15;
-        if (vozEspanola) u.voice = vozEspanola;
-        utteranceActiva = u;
-        const finalizar = () => {
-          if (miGeneracion !== generacionVoz || utteranceActiva !== u) return;
-          utteranceActiva = null;
-          procesarColaVoz();
-        };
-        u.onend = finalizar;
-        u.onerror = finalizar;
-        window.speechSynthesis.speak(u);
-      } catch (e) {
-        utteranceActiva = null;
-        if (colaVoz.length) procesarColaVoz();
       }
     }
 
     function hablar(texto) {
-      if (!vozActiva || !('speechSynthesis' in window) || !texto) return;
-      const equivalencias = { '3': 'Tres', '2': 'Dos', '1': 'Uno', 3: 'Tres', 2: 'Dos', 1: 'Uno' };
-      const frase = equivalencias[String(texto).trim()] || String(texto);
-      colaVoz.push(frase);
-      procesarColaVoz();
-    }
-
-    // Solo se cancela al cambiar de fase o al detener/reiniciar, nunca en cada tick.
-    function cambiarAvisoDeFase(texto) {
-      if (!('speechSynthesis' in window)) return;
-      clearTimeout(vozTimeoutId);
-      vozTimeoutId = null;
-      generacionVoz++;
-      colaVoz = [];
-      utteranceActiva = null;
-      try { window.speechSynthesis.cancel(); } catch (e) {}
-      if (texto && vozActiva) {
-        const miGeneracion = generacionVoz;
-        vozTimeoutId = setTimeout(() => {
-          vozTimeoutId = null;
-          if (miGeneracion === generacionVoz) {
-            colaVoz.push(String(texto));
-            procesarColaVoz();
-          }
-        }, 80);
-      }
-    }
-
-    function detenerVoz() {
-      clearTimeout(vozTimeoutId);
-      vozTimeoutId = null;
-      generacionVoz++;
-      colaVoz = [];
-      utteranceActiva = null;
-      if ('speechSynthesis' in window) {
-        try { window.speechSynthesis.cancel(); } catch (e) {}
-      }
-    }
-
-    function pitidoInstantaneo(freq, durMs, volumen = 0.12) {
-      const audio = audioCtx;
-      if (!audio || audio.state !== 'running') return;
+      if (!vozActiva || !('speechSynthesis' in window)) return;
       try {
-        const now = audio.currentTime;
-        const osc = audio.createOscillator();
-        const gain = audio.createGain();
-        const nivel = Math.max(0.001, Math.min(0.5, volumen));
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, now);
-        gain.gain.setValueAtTime(0.001, now);
-        gain.gain.exponentialRampToValueAtTime(nivel, now + 0.012);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + durMs / 1000);
-        osc.connect(gain);
-        gain.connect(audio.destination);
-        osc.start(now);
-        osc.stop(now + durMs / 1000 + 0.025);
-        osc.onended = () => { try { osc.disconnect(); gain.disconnect(); } catch (e) {} };
+        if (window.speechSynthesis.speaking) window.speechSynthesis.cancel();
+        const u = new SpeechSynthesisUtterance(texto);
+        u.lang = 'es-ES';
+        u.rate = 1.15;
+        window.speechSynthesis.speak(u);
       } catch (e) {}
     }
 
-    function timbre(tipo='cambio') {
-      if (navigator.vibrate) {
-        try { navigator.vibrate(tipo === 'fin' ? [200, 80, 200] : 90); } catch (e) {}
-      }
-      if (tipo === 'tick') pitidoInstantaneo(600, 110, 0.12);
-      else if (tipo === 'fin') {
-        pitidoInstantaneo(880, 180, 0.16);
-        clearTimeout(audioBeepTimeoutId);
-        audioBeepTimeoutId = setTimeout(() => pitidoInstantaneo(1174, 300, 0.20), 190);
-      } else pitidoInstantaneo(880, 220, 0.12);
-    }
-
-    let audioBeepTimeoutId = null;
-
-        function toggleVoz() {
+    function toggleVoz() {
       vozActiva = !vozActiva;
       const b = document.getElementById('btn-voz');
       b.innerText = vozActiva ? '🎙️ Voz ON' : '🔇 Voz OFF';
@@ -858,15 +836,13 @@
       pintarPresets();
     }
 
-    let timeoutId = null;
-    let sl = 0, cola = [], fase = null, pausado = false, finFaseMs = 0;
-    let ultimoSegundoAnunciado = -1;
+    let ti = null, sl = 0, cola = [], fase = null, pausado = false, finFaseMs = 0, ultimoSegMostrado = -1;
 
-    function limpiarTemporizador() {
-      if (timeoutId !== null) {
-        clearTimeout(timeoutId);
-        timeoutId = null;
-      }
+    function timbre(tipo='cambio') {
+      if (navigator.vibrate) navigator.vibrate(tipo === 'fin' ? [200, 80, 200] : 90);
+      if (tipo === 'tick') pitidoInstantaneo(600, 110);
+      else if (tipo === 'fin') { pitidoInstantaneo(880, 180); setTimeout(() => pitidoInstantaneo(1174, 300), 190); }
+      else pitidoInstantaneo(880, 220);
     }
 
     function upd() {
@@ -894,7 +870,6 @@
     function lanzarFase(n, id, col, vozTxt) {
       desbloquearAudio();
       const s = Number(document.getElementById(id).value)||0;
-      cola = [];
       if(s>0){ cola=[{n,s,col,voz:vozTxt||n}]; sigFase(); }
     }
 
@@ -918,54 +893,26 @@
       if (p > 0) cola.push({ n: '⏳ PREPÁRATE...', s: p, col: '#c084fc', voz: 'Prepárate' });
       for (let i = 1; i <= r; i++) {
         if (e > 0) cola.push({ n: `🔥 EJERCICIO (Ronda ${i}/${r})`, s: e, col: '#34d399', voz: `Ejercicio, ronda ${i}` });
-        if (d > 0 && i < r) cola.push({ n: `😮‍💨 DESCANSO (Ronda ${i}/${r})`, s: d, col: '#fbbf24', voz: 'Descansa' });
+        if (d > 0 && i < r) cola.push({ n: `😮‍💨 DESCANSO (Ronda ${i}/${r})`, s: d, col: '#fbbf24', voz: 'Descanso' });
       }
       if (en > 0) cola.push({ n: '🧊 ENFRIAMIENTO FINAL', s: en, col: '#60a5fa', voz: 'Enfriamiento final' });
       if (cola.length) sigFase();
     }
 
-    function programarTick() {
-      limpiarTemporizador();
-      if (pausado || !fase) return;
-      timeoutId = setTimeout(tickCronometro, 200);
-    }
-
-    function tickCronometro() {
-      timeoutId = null;
-      if (pausado || !fase) return;
-      const restante = Math.max(0, Math.ceil((finFaseMs - Date.now()) / 1000));
-      if (restante !== sl) {
-        sl = restante;
-        upd();
-      }
-      if (restante >= 1 && restante <= 3 && restante !== ultimoSegundoAnunciado) {
-        ultimoSegundoAnunciado = restante;
-        const palabras = { 3: 'Tres', 2: 'Dos', 1: 'Uno' };
-        hablar(palabras[restante]);
-      }
-      if (restante <= 0) {
-        limpiarTemporizador();
-        sigFase();
-        return;
-      }
-      programarTick();
-    }
-
     function sigFase() {
-      limpiarTemporizador();
+      clearInterval(ti);
       if(!cola.length){
-        fase = null;
         document.getElementById('t-fase').innerText='✅ COMPLETADO';
         document.getElementById('t-fase').style.color='#34d399';
         timbre('fin');
-        cambiarAvisoDeFase('Completado');
+        hablar('Completado');
         liberarPantalla();
         return;
       }
       activarPantalla();
       fase = cola.shift();
       sl = fase.s;
-      ultimoSegundoAnunciado = -1;
+      ultimoSegMostrado = sl;
       finFaseMs = Date.now() + sl * 1000;
       pausado = false;
       document.getElementById('btn-pausa').innerText = 'Pausar';
@@ -973,36 +920,45 @@
       l.innerText = fase.n;
       l.style.color = fase.col;
       upd();
-      cambiarAvisoDeFase(fase.voz || '');
       timbre('cambio');
-      programarTick();
+      if (fase.voz) hablar(fase.voz);
+
+      // Comprobación cada 150ms basada en reloj real del sistema (cero retrasos)
+      ti = setInterval(() => {
+        if (pausado) return;
+        const restante = Math.ceil((finFaseMs - Date.now()) / 1000);
+        if (restante !== ultimoSegMostrado) {
+          ultimoSegMostrado = restante;
+          sl = Math.max(0, restante);
+          upd();
+          if (sl <= 3 && sl > 0) timbre('tick');
+          if (sl <= 0) {
+            clearInterval(ti);
+            sigFase();
+          }
+        }
+      }, 150);
     }
 
     function pausarReanudar() {
       if(!fase) return;
+      desbloquearAudio();
       pausado = !pausado;
       document.getElementById('btn-pausa').innerText = pausado ? 'Reanudar' : 'Pausar';
       if (pausado) {
-        limpiarTemporizador();
         liberarPantalla();
       } else {
         finFaseMs = Date.now() + sl * 1000;
         activarPantalla();
-        programarTick();
       }
     }
 
     function resetCircuito() {
-      limpiarTemporizador();
-      detenerVoz();
-      clearTimeout(audioBeepTimeoutId);
-      audioBeepTimeoutId = null;
-      cola=[]; fase=null; sl=0; pausado=false; ultimoSegundoAnunciado=-1; upd();
+      clearInterval(ti); cola=[]; fase=null; sl=0; ultimoSegMostrado=-1; upd();
       document.getElementById('t-fase').innerText='LISTO';
       document.getElementById('t-fase').style.color='#60a5fa';
       liberarPantalla();
     }
-
   </script>
 </body>
 </html>
