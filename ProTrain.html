@@ -612,18 +612,20 @@
       return audioCtx;
     }
 
-    // Pitido ultrarrápido sin latencia de carga
-    function pitidoInstantaneo(freq, durMs) {
+    // Pitido breve con volumen configurable: discreto en señales normales,
+    // más audible durante la cuenta atrás de los últimos 3 segundos.
+    function pitidoInstantaneo(freq, durMs, volumen = 0.16) {
       try {
         const ctx = getAudioCtx();
         if (!ctx) return;
         const now = ctx.currentTime;
         const osc = ctx.createOscillator();
         const gain = ctx.createGain();
+        const nivel = Math.max(0.001, Math.min(0.8, volumen));
         osc.type = 'sine';
         osc.frequency.setValueAtTime(freq, now);
         gain.gain.setValueAtTime(0.001, now);
-        gain.gain.exponentialRampToValueAtTime(0.85, now + 0.015);
+        gain.gain.exponentialRampToValueAtTime(nivel, now + 0.012);
         gain.gain.exponentialRampToValueAtTime(0.001, now + durMs / 1000);
         osc.connect(gain);
         gain.connect(ctx.destination);
@@ -745,9 +747,12 @@
 
     function timbre(tipo='cambio') {
       if (navigator.vibrate) navigator.vibrate(tipo === 'fin' ? [200, 80, 200] : 90);
-      if (tipo === 'tick') pitidoInstantaneo(600, 110);
-      else if (tipo === 'fin') { pitidoInstantaneo(880, 180); setTimeout(() => pitidoInstantaneo(1174, 300), 190); }
-      else pitidoInstantaneo(880, 220);
+      // Cuenta atrás 3-2-1: pitidos claros y algo más fuertes.
+      if (tipo === 'tick') pitidoInstantaneo(660, 125, 0.38);
+      else if (tipo === 'fin') {
+        pitidoInstantaneo(880, 180, 0.24);
+        setTimeout(() => pitidoInstantaneo(1174, 300, 0.28), 190);
+      } else pitidoInstantaneo(880, 180, 0.18);
     }
 
     function upd() {
