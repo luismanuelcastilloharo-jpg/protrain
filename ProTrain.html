@@ -599,86 +599,180 @@
       try { if (wakeLock) { wakeLock.release(); wakeLock = null; } } catch (e) {}
     }
 
-    let audioCtx = null, vozActiva = true, vozLista = false;
+    // Audio global: una sola instancia de AudioContext durante toda la sesión.
+    let audioCtx = null;
+    let vozActiva = true;
+    let audioDesbloqueado = false;
+    let vozDesbloqueada = false;
+    let vozEspanola = null;
+    let utteranceActiva = null;
+    let colaVoz = [];
+    let vozTimeoutId = null;
+    let generacionVoz = 0;
 
     function getAudioCtx() {
       if (!audioCtx) {
         const AC = window.AudioContext || window.webkitAudioContext;
-        if (AC) audioCtx = new AC();
+        if (AC) {
+          try { audioCtx = new AC(); } catch (e) { audioCtx = null; }
+        }
       }
       return audioCtx;
     }
 
-    // En Safari/iOS resume() debe invocarse directamente desde el gesto del usuario.
-    // Los pitidos esperan a que la promesa de reanudación termine antes de crear el tono.
-    function reanudarAudio() {
-      const ctx = getAudioCtx();
-      if (!ctx) return Promise.resolve(null);
-      if (ctx.state === 'running') return Promise.resolve(ctx);
+    function actualizarVozEspanola() {
+      if (!('speechSynthesis' in window)) return;
       try {
-        return ctx.resume().then(() => ctx).catch(() => ctx);
-      } catch (e) {
-        return Promise.resolve(ctx);
-      }
+        const voces = window.speechSynthesis.getVoices();
+        vozEspanola = voces.find(v => /^es-es$/i.test(v.lang)) ||
+          voces.find(v => /^es(?:-|$)/i.test(v.lang)) || null;
+      } catch (e) { vozEspanola = null; }
     }
 
-    // Pitidos normales suaves; la cuenta atrás final utiliza un volumen mayor.
-    function pitidoInstantaneo(freq, durMs, volumen = 0.12) {
-      const ctx = getAudioCtx();
-      if (!ctx) return;
-      reanudarAudio().then((audio) => {
-        try {
-          if (!audio || audio.state !== 'running') return;
-          const now = audio.currentTime;
-          const osc = audio.createOscillator();
-          const gain = audio.createGain();
-          const nivel = Math.max(0.001, Math.min(0.5, volumen));
-          osc.type = 'sine';
-          osc.frequency.setValueAtTime(freq, now);
-          gain.gain.setValueAtTime(0.001, now);
-          gain.gain.exponentialRampToValueAtTime(nivel, now + 0.012);
-          gain.gain.exponentialRampToValueAtTime(0.001, now + durMs / 1000);
-          osc.connect(gain);
-          gain.connect(audio.destination);
-          osc.start(now);
-          osc.stop(now + durMs / 1000 + 0.025);
-          osc.onended = () => { try { osc.disconnect(); gain.disconnect(); } catch (e) {} };
-        } catch (e) {}
-      });
+    if ('speechSynthesis' in window) {
+      actualizarVozEspanola();
+      window.speechSynthesis.addEventListener?.('voiceschanged', actualizarVozEspanola);
     }
 
+    // Se llama sincrónicamente desde el onclick de los botones de inicio.
+    // Solo crea/desbloquea el contexto una vez, o lo reanuda si Safari lo suspende.
     function desbloquearAudio() {
-      // Esta llamada ocurre desde los botones de inicio/pausa/prueba: conserva
-      // la activación del usuario que exige Safari para habilitar Web Audio.
       const ctx = getAudioCtx();
-      if (ctx && ctx.state !== 'running') {
+      const estabaSuspendido = !!ctx && ctx.state === 'suspended';
+      if (ctx && (estabaSuspendido || !audioDesbloqueado)) {
         try {
-          const promesa = ctx.resume();
-          if (promesa && typeof promesa.catch === 'function') promesa.catch(() => {});
+          const reanudacion = estabaSuspendido ? ctx.resume() : Promise.resolve();
+          if (!audioDesbloqueado || estabaSuspendido) {
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            gain.gain.value = 0.0001;
+            osc.frequency.value = 440;
+            osc.connect(gain);
+            gain.connect(ctx.destination);
+            const ahora = ctx.currentTime;
+            osc.start(ahora);
+            osc.stop(ahora + 0.015);
+            osc.onended = () => { try { osc.disconnect(); gain.disconnect(); } catch (e) {} };
+            audioDesbloqueado = true;
+          }
+          if (reanudacion && typeof reanudacion.catch === 'function') reanudacion.catch(() => {});
         } catch (e) {}
       }
-      if (!vozLista && 'speechSynthesis' in window) {
+
+      if (!vozDesbloqueada && 'speechSynthesis' in window) {
         try {
-          const u = new SpeechSynthesisUtterance(' ');
-          u.volume = 0;
-          window.speechSynthesis.speak(u);
-          vozLista = true;
+          const synth = window.speechSynthesis;
+          if (!synth.speaking && !synth.pending) {
+            const desbloqueo = new SpeechSynthesisUtterance('');
+            desbloqueo.volume = 0;
+            desbloqueo.lang = 'es-ES';
+            synth.speak(desbloqueo);
+            vozDesbloqueada = true;
+          }
         } catch (e) {}
+      }
+    }
+
+    function procesarColaVoz() {
+      if (!vozActiva || !('speechSynthesis' in window) || utteranceActiva || !colaVoz.length) return;
+      const texto = colaVoz.shift();
+      const miGeneracion = generacionVoz;
+      try {
+        const u = new SpeechSynthesisUtterance(texto);
+        u.lang = 'es-ES';
+        u.rate = 1.15;
+        if (vozEspanola) u.voice = vozEspanola;
+        utteranceActiva = u;
+        const finalizar = () => {
+          if (miGeneracion !== generacionVoz || utteranceActiva !== u) return;
+          utteranceActiva = null;
+          procesarColaVoz();
+        };
+        u.onend = finalizar;
+        u.onerror = finalizar;
+        window.speechSynthesis.speak(u);
+      } catch (e) {
+        utteranceActiva = null;
+        if (colaVoz.length) procesarColaVoz();
       }
     }
 
     function hablar(texto) {
-      if (!vozActiva || !('speechSynthesis' in window)) return;
+      if (!vozActiva || !('speechSynthesis' in window) || !texto) return;
+      const equivalencias = { '3': 'Tres', '2': 'Dos', '1': 'Uno', 3: 'Tres', 2: 'Dos', 1: 'Uno' };
+      const frase = equivalencias[String(texto).trim()] || String(texto);
+      colaVoz.push(frase);
+      procesarColaVoz();
+    }
+
+    // Solo se cancela al cambiar de fase o al detener/reiniciar, nunca en cada tick.
+    function cambiarAvisoDeFase(texto) {
+      if (!('speechSynthesis' in window)) return;
+      clearTimeout(vozTimeoutId);
+      vozTimeoutId = null;
+      generacionVoz++;
+      colaVoz = [];
+      utteranceActiva = null;
+      try { window.speechSynthesis.cancel(); } catch (e) {}
+      if (texto && vozActiva) {
+        const miGeneracion = generacionVoz;
+        vozTimeoutId = setTimeout(() => {
+          vozTimeoutId = null;
+          if (miGeneracion === generacionVoz) {
+            colaVoz.push(String(texto));
+            procesarColaVoz();
+          }
+        }, 80);
+      }
+    }
+
+    function detenerVoz() {
+      clearTimeout(vozTimeoutId);
+      vozTimeoutId = null;
+      generacionVoz++;
+      colaVoz = [];
+      utteranceActiva = null;
+      if ('speechSynthesis' in window) {
+        try { window.speechSynthesis.cancel(); } catch (e) {}
+      }
+    }
+
+    function pitidoInstantaneo(freq, durMs, volumen = 0.12) {
+      const audio = audioCtx;
+      if (!audio || audio.state !== 'running') return;
       try {
-        if (window.speechSynthesis.speaking) window.speechSynthesis.cancel();
-        const u = new SpeechSynthesisUtterance(texto);
-        u.lang = 'es-ES';
-        u.rate = 1.15;
-        window.speechSynthesis.speak(u);
+        const now = audio.currentTime;
+        const osc = audio.createOscillator();
+        const gain = audio.createGain();
+        const nivel = Math.max(0.001, Math.min(0.5, volumen));
+        osc.type = 'sine';
+        osc.frequency.setValueAtTime(freq, now);
+        gain.gain.setValueAtTime(0.001, now);
+        gain.gain.exponentialRampToValueAtTime(nivel, now + 0.012);
+        gain.gain.exponentialRampToValueAtTime(0.001, now + durMs / 1000);
+        osc.connect(gain);
+        gain.connect(audio.destination);
+        osc.start(now);
+        osc.stop(now + durMs / 1000 + 0.025);
+        osc.onended = () => { try { osc.disconnect(); gain.disconnect(); } catch (e) {} };
       } catch (e) {}
     }
 
-    function toggleVoz() {
+    function timbre(tipo='cambio') {
+      if (navigator.vibrate) {
+        try { navigator.vibrate(tipo === 'fin' ? [200, 80, 200] : 90); } catch (e) {}
+      }
+      if (tipo === 'tick') pitidoInstantaneo(600, 110, 0.12);
+      else if (tipo === 'fin') {
+        pitidoInstantaneo(880, 180, 0.16);
+        clearTimeout(audioBeepTimeoutId);
+        audioBeepTimeoutId = setTimeout(() => pitidoInstantaneo(1174, 300, 0.20), 190);
+      } else pitidoInstantaneo(880, 220, 0.12);
+    }
+
+    let audioBeepTimeoutId = null;
+
+        function toggleVoz() {
       vozActiva = !vozActiva;
       const b = document.getElementById('btn-voz');
       b.innerText = vozActiva ? '🎙️ Voz ON' : '🔇 Voz OFF';
@@ -764,13 +858,15 @@
       pintarPresets();
     }
 
-    let ti = null, sl = 0, cola = [], fase = null, pausado = false, finFaseMs = 0, ultimoSegMostrado = -1;
+    let timeoutId = null;
+    let sl = 0, cola = [], fase = null, pausado = false, finFaseMs = 0;
+    let ultimoSegundoAnunciado = -1;
 
-    function timbre(tipo='cambio') {
-      if (navigator.vibrate) navigator.vibrate(tipo === 'fin' ? [200, 80, 200] : 90);
-      if (tipo === 'tick') pitidoInstantaneo(600, 110, 0.28);
-      else if (tipo === 'fin') { pitidoInstantaneo(880, 180, 0.16); setTimeout(() => pitidoInstantaneo(1174, 300, 0.20), 190); }
-      else pitidoInstantaneo(880, 220, 0.12);
+    function limpiarTemporizador() {
+      if (timeoutId !== null) {
+        clearTimeout(timeoutId);
+        timeoutId = null;
+      }
     }
 
     function upd() {
@@ -798,6 +894,7 @@
     function lanzarFase(n, id, col, vozTxt) {
       desbloquearAudio();
       const s = Number(document.getElementById(id).value)||0;
+      cola = [];
       if(s>0){ cola=[{n,s,col,voz:vozTxt||n}]; sigFase(); }
     }
 
@@ -821,26 +918,54 @@
       if (p > 0) cola.push({ n: '⏳ PREPÁRATE...', s: p, col: '#c084fc', voz: 'Prepárate' });
       for (let i = 1; i <= r; i++) {
         if (e > 0) cola.push({ n: `🔥 EJERCICIO (Ronda ${i}/${r})`, s: e, col: '#34d399', voz: `Ejercicio, ronda ${i}` });
-        if (d > 0 && i < r) cola.push({ n: `😮‍💨 DESCANSO (Ronda ${i}/${r})`, s: d, col: '#fbbf24', voz: 'Descanso' });
+        if (d > 0 && i < r) cola.push({ n: `😮‍💨 DESCANSO (Ronda ${i}/${r})`, s: d, col: '#fbbf24', voz: 'Descansa' });
       }
       if (en > 0) cola.push({ n: '🧊 ENFRIAMIENTO FINAL', s: en, col: '#60a5fa', voz: 'Enfriamiento final' });
       if (cola.length) sigFase();
     }
 
+    function programarTick() {
+      limpiarTemporizador();
+      if (pausado || !fase) return;
+      timeoutId = setTimeout(tickCronometro, 200);
+    }
+
+    function tickCronometro() {
+      timeoutId = null;
+      if (pausado || !fase) return;
+      const restante = Math.max(0, Math.ceil((finFaseMs - Date.now()) / 1000));
+      if (restante !== sl) {
+        sl = restante;
+        upd();
+      }
+      if (restante >= 1 && restante <= 3 && restante !== ultimoSegundoAnunciado) {
+        ultimoSegundoAnunciado = restante;
+        const palabras = { 3: 'Tres', 2: 'Dos', 1: 'Uno' };
+        hablar(palabras[restante]);
+      }
+      if (restante <= 0) {
+        limpiarTemporizador();
+        sigFase();
+        return;
+      }
+      programarTick();
+    }
+
     function sigFase() {
-      clearInterval(ti);
+      limpiarTemporizador();
       if(!cola.length){
+        fase = null;
         document.getElementById('t-fase').innerText='✅ COMPLETADO';
         document.getElementById('t-fase').style.color='#34d399';
         timbre('fin');
-        hablar('Completado');
+        cambiarAvisoDeFase('Completado');
         liberarPantalla();
         return;
       }
       activarPantalla();
       fase = cola.shift();
       sl = fase.s;
-      ultimoSegMostrado = sl;
+      ultimoSegundoAnunciado = -1;
       finFaseMs = Date.now() + sl * 1000;
       pausado = false;
       document.getElementById('btn-pausa').innerText = 'Pausar';
@@ -848,49 +973,36 @@
       l.innerText = fase.n;
       l.style.color = fase.col;
       upd();
+      cambiarAvisoDeFase(fase.voz || '');
       timbre('cambio');
-      if (fase.voz) hablar(fase.voz);
-
-      // Comprobación cada 150ms basada en reloj real del sistema (cero retrasos)
-      ti = setInterval(() => {
-        if (pausado) return;
-        const restante = Math.ceil((finFaseMs - Date.now()) / 1000);
-        if (restante !== ultimoSegMostrado) {
-          ultimoSegMostrado = restante;
-          sl = Math.max(0, restante);
-          upd();
-          // Cuenta atrás hablada: evita depender de Web Audio en Safari/iPhone.
-          // Mantiene la voz existente y sustituye únicamente los tres pitidos finales.
-          if (sl === 3) hablar('Tres');
-          else if (sl === 2) hablar('Dos');
-          else if (sl === 1) hablar('Uno');
-          if (sl <= 0) {
-            clearInterval(ti);
-            sigFase();
-          }
-        }
-      }, 150);
+      programarTick();
     }
 
     function pausarReanudar() {
       if(!fase) return;
-      desbloquearAudio();
       pausado = !pausado;
       document.getElementById('btn-pausa').innerText = pausado ? 'Reanudar' : 'Pausar';
       if (pausado) {
+        limpiarTemporizador();
         liberarPantalla();
       } else {
         finFaseMs = Date.now() + sl * 1000;
         activarPantalla();
+        programarTick();
       }
     }
 
     function resetCircuito() {
-      clearInterval(ti); cola=[]; fase=null; sl=0; ultimoSegMostrado=-1; upd();
+      limpiarTemporizador();
+      detenerVoz();
+      clearTimeout(audioBeepTimeoutId);
+      audioBeepTimeoutId = null;
+      cola=[]; fase=null; sl=0; pausado=false; ultimoSegundoAnunciado=-1; upd();
       document.getElementById('t-fase').innerText='LISTO';
       document.getElementById('t-fase').style.color='#60a5fa';
       liberarPantalla();
     }
+
   </script>
 </body>
 </html>
