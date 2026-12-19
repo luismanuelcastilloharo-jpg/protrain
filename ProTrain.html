@@ -859,7 +859,11 @@
           ultimoSegMostrado = restante;
           sl = Math.max(0, restante);
           upd();
-          if (sl <= 3 && sl > 0) timbre('tick');
+          // Cuenta atrás hablada: evita depender de Web Audio en Safari/iPhone.
+          // Mantiene la voz existente y sustituye únicamente los tres pitidos finales.
+          if (sl === 3) hablar('Tres');
+          else if (sl === 2) hablar('Dos');
+          else if (sl === 1) hablar('¡Ya!');
           if (sl <= 0) {
             clearInterval(ti);
             sigFase();
