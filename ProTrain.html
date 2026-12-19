@@ -606,35 +606,57 @@
         const AC = window.AudioContext || window.webkitAudioContext;
         if (AC) audioCtx = new AC();
       }
-      if (audioCtx && audioCtx.state === 'suspended') {
-        audioCtx.resume().catch(() => {});
-      }
       return audioCtx;
     }
 
-    // Pitido ultrarrápido sin latencia de carga
-    function pitidoInstantaneo(freq, durMs, volumen = 0.12) {
+    // En Safari/iOS resume() debe invocarse directamente desde el gesto del usuario.
+    // Los pitidos esperan a que la promesa de reanudación termine antes de crear el tono.
+    function reanudarAudio() {
+      const ctx = getAudioCtx();
+      if (!ctx) return Promise.resolve(null);
+      if (ctx.state === 'running') return Promise.resolve(ctx);
       try {
-        const ctx = getAudioCtx();
-        if (!ctx) return;
-        const now = ctx.currentTime;
-        const osc = ctx.createOscillator();
-        const gain = ctx.createGain();
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq, now);
-        gain.gain.setValueAtTime(0.001, now);
-        // Pitidos normales suaves; el volumen se eleva solo en la cuenta atrás.
-        gain.gain.exponentialRampToValueAtTime(Math.max(0.002, volumen), now + 0.015);
-        gain.gain.exponentialRampToValueAtTime(0.001, now + durMs / 1000);
-        osc.connect(gain);
-        gain.connect(ctx.destination);
-        osc.start(now);
-        osc.stop(now + durMs / 1000 + 0.02);
-      } catch (e) {}
+        return ctx.resume().then(() => ctx).catch(() => ctx);
+      } catch (e) {
+        return Promise.resolve(ctx);
+      }
+    }
+
+    // Pitidos normales suaves; la cuenta atrás final utiliza un volumen mayor.
+    function pitidoInstantaneo(freq, durMs, volumen = 0.12) {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      reanudarAudio().then((audio) => {
+        try {
+          if (!audio || audio.state !== 'running') return;
+          const now = audio.currentTime;
+          const osc = audio.createOscillator();
+          const gain = audio.createGain();
+          const nivel = Math.max(0.001, Math.min(0.5, volumen));
+          osc.type = 'sine';
+          osc.frequency.setValueAtTime(freq, now);
+          gain.gain.setValueAtTime(0.001, now);
+          gain.gain.exponentialRampToValueAtTime(nivel, now + 0.012);
+          gain.gain.exponentialRampToValueAtTime(0.001, now + durMs / 1000);
+          osc.connect(gain);
+          gain.connect(audio.destination);
+          osc.start(now);
+          osc.stop(now + durMs / 1000 + 0.025);
+          osc.onended = () => { try { osc.disconnect(); gain.disconnect(); } catch (e) {} };
+        } catch (e) {}
+      });
     }
 
     function desbloquearAudio() {
-      getAudioCtx();
+      // Esta llamada ocurre desde los botones de inicio/pausa/prueba: conserva
+      // la activación del usuario que exige Safari para habilitar Web Audio.
+      const ctx = getAudioCtx();
+      if (ctx && ctx.state !== 'running') {
+        try {
+          const promesa = ctx.resume();
+          if (promesa && typeof promesa.catch === 'function') promesa.catch(() => {});
+        } catch (e) {}
+      }
       if (!vozLista && 'speechSynthesis' in window) {
         try {
           const u = new SpeechSynthesisUtterance(' ');
@@ -746,9 +768,9 @@
 
     function timbre(tipo='cambio') {
       if (navigator.vibrate) navigator.vibrate(tipo === 'fin' ? [200, 80, 200] : 90);
-      if (tipo === 'tick') pitidoInstantaneo(760, 125, 0.62);
-      else if (tipo === 'fin') { pitidoInstantaneo(880, 180, 0.28); setTimeout(() => pitidoInstantaneo(1174, 300, 0.32), 190); }
-      else pitidoInstantaneo(880, 220);
+      if (tipo === 'tick') pitidoInstantaneo(600, 110, 0.28);
+      else if (tipo === 'fin') { pitidoInstantaneo(880, 180, 0.16); setTimeout(() => pitidoInstantaneo(1174, 300, 0.20), 190); }
+      else pitidoInstantaneo(880, 220, 0.12);
     }
 
     function upd() {
